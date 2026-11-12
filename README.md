@@ -1,0 +1,119 @@
+# 阿Z工具
+
+手机上的名字是「阿Z工具」。现在开放五个功能：每日要闻、每日养生、图片混淆、共产主义, 共同富裕、肉鸽攻略。「聊天模拟」代码仍在，工具箱入口暂时隐藏（见 `Tools.kt`）。以后加功能时，在 `app/src/main/java/com/qyan/aznews/toolbox/Tools.kt` 里加一条，再在 `MainActivity` 里接上打开方式。工具箱底部「关于我们」可查看版本号、构建类型与构建时间（打包时写入 `BuildConfig.BUILD_TIME`）。
+
+在项目根目录 `D:\workspace\qyan\az-news` 执行。Windows 用 `gradlew.bat`，不要依赖系统里有没有装 Gradle。
+
+需要 JDK 17，以及 `local.properties` 里的 Android SDK 路径（Android Studio 打开工程时会自动写上）。
+
+## 每日要闻的板块顺序
+
+生成图上从上到下就是这个顺序。要调整，改 `app/src/main/java/com/qyan/aznews/section/SectionRegistry.kt` 里 `all` 的先后。
+
+1. 每日要闻（`news`，数据源为 60s API，应用内会依次尝试多个公共实例）
+2. 每日金价（`gold`）
+3. 汇率（`fx`，美元兑人民币）
+4. 油价（`oil`）
+5. 股票（`stock`）
+6. 天气（`weather`）
+
+新装默认勾上的是每日要闻、每日金价、汇率、天气。油价和股票默认关闭，可以再打开。
+
+## 手动要闻
+
+在「每日要闻」板块可点 **手动编辑**：每行一条正文，可选「今日一句」。保存后当天生成图片**优先用手动内容**，不依赖接口；点 **清除今天的手动要闻** 可恢复走接口或本地缓存。也可 **从今日接口缓存填入** 再改。
+
+## 聊天模拟（暂未开放）
+
+实现仍在工程里，工具箱入口已隐藏。恢复时在 `Tools.kt` 取消对应注释即可。编辑单聊消息（对方 / 我、可选时间条），用 Canvas 生成 QQ 风格假截图。与腾讯 QQ 无关，仅供娱乐演示。
+
+## 每日养生
+
+工具箱里的「每日养生」。按当前月份取广东、广西的应季蔬菜和水果，并附「广东人的早餐」清单（含今日可点轮换），生成一张可以保存和分享的图。图上会标「广东 · 广西」。其他地区先不做。
+
+四季食材在 `app/src/main/java/com/qyan/aznews/wellness/SeasonalProduce.kt`；早餐清单在 `GuangdongBreakfast.kt`。以后加别的养生小模块，在 `WellnessPoster` 里往海报上再追加一块。
+
+## 肉鸽攻略
+
+工具箱里的「肉鸽攻略」。覆盖七个集成战略主题：灰蕈、傀影、水月、银凇、萨卡兹、界园、黑流树海（当前）。入口有「主题对照」（序号 / 官方名 / 俗称 / 特色机制）；再进主题详情看机制、干员与结局攻略。对照底稿见 `docs/ArkNight/肉鸽主题列表.png`。
+
+数据在 `app/src/main/java/com/qyan/aznews/rogue/`：模型与注册表是 `Models.kt`、`Themes.kt`；各主题正文在 `rogue/content/*.kt`。补某主题内容只改对应文件；给某结局补攻略时，把该结局的 `guide` 从 `null` 换成 `EndingGuide(...)` 即可，一般不用改 UI。切换「当前主题」时改对应主题的 `isCurrent`。
+
+## 打一个新的安装包
+
+日常用调试包，可以直接装到手机：
+
+```bat
+.\gradlew.bat assembleDebug
+```
+
+包在：
+
+```text
+app\build\outputs\apk\debug\app-debug.apk
+```
+
+手机已打开 USB 调试并连上电脑时，打完并装上：
+
+```bat
+.\gradlew.bat installDebug
+```
+
+只装已经打好的包：
+
+```bat
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+```
+
+vivo 如果提示安装被拒绝，先在开发者选项里打开「USB调试（安全设置）」或「USB安装」。
+
+## 其他常用命令
+
+```bat
+.\gradlew.bat testDebugUnitTest
+.\gradlew.bat assembleRelease
+```
+
+`testDebugUnitTest` 跑本地单元测试。
+
+`assembleRelease` 打出的是未签名包 `app\build\outputs\apk\release\app-release-unsigned.apk`，不能直接安装。要发给别人用，需要自己的签名证书。平时装机用上面的 debug 包即可。
+
+## 清理构建缓存
+
+先停掉 Gradle 后台进程，再删文件。在项目根目录执行。
+
+只清这个工程，下次构建会慢一点，依赖不用重新下载：
+
+```powershell
+.\gradlew.bat --stop
+.\gradlew.bat clean
+Remove-Item -Recurse -Force .gradle, build, app\build -ErrorAction SilentlyContinue
+```
+
+`clean` 删的是各模块的 `build`。后面的 `Remove-Item` 再去掉工程里的 `.gradle`（任务记录、配置缓存）。
+
+本机 Gradle 缓存变大时再用下面这条。`caches` 里有已下载的依赖和编译缓存，删掉后第一次构建要重新下载，会比较久：
+
+```powershell
+.\gradlew.bat --stop
+Remove-Item -Recurse -Force "$env:USERPROFILE\.gradle\caches" -ErrorAction SilentlyContinue
+```
+
+不要删 `%USERPROFILE%\.gradle\wrapper`，那里是 Gradle 发行包，删了还得再下一份。Android SDK 在 `D:\Android\Sdk`，也不要当缓存清掉。
+
+手机上这个应用的运行数据（包括已保存的要闻历史）是另一回事，需要时再执行：
+
+```bat
+adb shell pm clear com.qyan.aznews
+```
+
+
+```text
+阿Z早报          MONDAY           2026年11月2日
+                 星期一           农历九月廿四
+(左阿Z早报；中星期+渐变线；右公历农历)
+
+顶区与下方要闻正文间距 +8px（海报内 22px）。
+
+每日要闻配色按星期轮换（当前为 `schemeMorandi`；周四「疯狂星期四」大红、周六粉红等，见同文件）；方案 A/B 仍保留。定义在 `app/src/main/java/com/qyan/aznews/poster/PosterPalette.kt`。生成图用当天配色；在「生成设置」里可点「预览一周配色」查看七套示例图。
+```

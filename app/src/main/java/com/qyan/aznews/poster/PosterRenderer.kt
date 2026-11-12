@@ -1,0 +1,595 @@
+package com.qyan.aznews.poster
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.LinearGradient
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import com.qyan.aznews.section.Cell
+import com.qyan.aznews.section.CellRow
+import com.qyan.aznews.section.LineRow
+import com.qyan.aznews.section.Tone
+
+/**
+ * 把一张海报画成位图。版式靠近「每日 60 秒」那种红字长图：
+ * 顶区：上行英文星期与公历，下行中文星期、左右横线夹标题、农历，下面是正文和今日一句。
+ */
+object PosterRenderer {
+    private const val WIDTH = 980
+    /** 双边框：外圈相对画布四边向内偏移（px）。 */
+    private const val INNER_BORDER_INSET = 12f
+    private const val DOUBLE_BORDER_OUTER_WIDTH = 1f
+    private const val DOUBLE_BORDER_GAP = 3f
+    private const val DOUBLE_BORDER_INNER_WIDTH = 2f
+    /** 正文相对内层 #dedede 边框内侧的左右留白。 */
+    private const val PAD_AFTER_BORDER = 32f
+    /** 正文左/右 x：内层边框内缘 + [PAD_AFTER_BORDER]。 */
+    private val PAD =
+        INNER_BORDER_INSET +
+            DOUBLE_BORDER_OUTER_WIDTH +
+            DOUBLE_BORDER_GAP +
+            DOUBLE_BORDER_INNER_WIDTH +
+            PAD_AFTER_BORDER
+    private val outerBorderColor = Color.parseColor("#EDEDED")
+    private val innerBorderColor = Color.parseColor("#DEDEDE")
+
+    private var fontDelta = 0f
+    private var activePalette: PosterPalette = PosterPalettes.forToday()
+
+    private val ink = Color.parseColor("#1C1C1C")
+    private val mute = Color.parseColor("#8E8A86")
+    private val down = Color.parseColor("#0E8A43")
+    private val quoteBlue = Color.parseColor("#3964FE")
+    private val leaf = Color.parseColor("#246B3A")
+    private val leafSoft = Color.parseColor("#E7F3E4")
+    private val leafCard = Color.parseColor("#F4F8F3")
+    private val leafLine = Color.parseColor("#D3E6D2")
+    private val tipPaper = Color.parseColor("#FFF6E8")
+    private val tipInk = Color.parseColor("#8A5A20")
+
+    private class Command(val height: Int, val draw: (Canvas, Int) -> Unit)
+
+    fun render(
+        poster: Poster,
+        fontScale: PosterFontScale = PosterFontScale.Small,
+        toolIcon: Bitmap? = null,
+        palette: PosterPalette = PosterPalettes.forToday(),
+    ): Bitmap {
+        fontDelta = fontScale.delta
+        activePalette = palette
+        try {
+            return renderInner(poster, toolIcon)
+        } finally {
+            fontDelta = 0f
+        }
+    }
+
+    private fun renderInner(poster: Poster, toolIcon: Bitmap?): Bitmap {
+        val commands = mutableListOf<Command>()
+        fun add(height: Float, draw: (Canvas, Int) -> Unit) {
+            commands += Command(height.toInt().coerceAtLeast(0), draw)
+        }
+        fun gap(height: Float) = add(height) { _, _ -> }
+
+        gap(40f)
+        drawCompactHeader(poster, ::add)
+        gap(22f)
+        poster.kicker?.takeIf { it.isNotBlank() }?.let { kicker ->
+            drawKicker(kicker, ::add)
+            gap(28f)
+        }
+
+        poster.blocks.forEachIndexed { index, block ->
+            if (index > 0) gap(18f)
+            drawBlock(block, ::add)
+        }
+
+        gap(36f)
+        drawQuoteRow(poster, toolIcon, ::add)
+        poster.disclaimer?.let { drawDisclaimer(it, ::add) }
+        gap(56f)
+
+        val height = commands.sumOf { it.height }.coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(activePalette.paper)
+        var y = 0
+        commands.forEach { command ->
+            command.draw(canvas, y)
+            y += command.height
+        }
+        drawInnerBorder(canvas, height.toFloat())
+        return bitmap
+    }
+
+    /** 双边框：外 #ededed 1px、间距 3px、内 #dedede 2px；不扩大导出尺寸。 */
+    private fun drawInnerBorder(canvas: Canvas, height: Float) {
+        val inset = INNER_BORDER_INSET
+        val outerHalf = DOUBLE_BORDER_OUTER_WIDTH / 2f
+        val innerHalf = DOUBLE_BORDER_INNER_WIDTH / 2f
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+        }
+        stroke.color = outerBorderColor
+        stroke.strokeWidth = DOUBLE_BORDER_OUTER_WIDTH
+        canvas.drawRect(
+            inset + outerHalf,
+            inset + outerHalf,
+            WIDTH - inset - outerHalf,
+            height - inset - outerHalf,
+            stroke,
+        )
+        val innerPath = inset + DOUBLE_BORDER_OUTER_WIDTH + DOUBLE_BORDER_GAP + innerHalf
+        stroke.color = innerBorderColor
+        stroke.strokeWidth = DOUBLE_BORDER_INNER_WIDTH
+        canvas.drawRect(
+            innerPath,
+            innerPath,
+            WIDTH - innerPath,
+            height - innerPath,
+            stroke,
+        )
+    }
+
+    private fun drawCompactHeader(poster: Poster, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
+        val accent = activePalette.accent
+        val en = paint(28f, accent, medium = true, scale = false).apply { letterSpacing = 0.04f }
+        val zh = paint(36f, accent, bold = true, scale = false)
+        val solar = paint(26f, ink, medium = true, scale = false)
+        val lunar = paint(24f, mute, scale = false)
+
+        val solarText = poster.solarTop + poster.solarBottom
+        val lunarText = poster.lunarTop + poster.lunarBottom
+
+        val rowGap = 10f
+        val row1H = maxOf(lineHeight(en), lineHeight(solar))
+        val row2H = maxOf(lineHeight(zh), lineHeight(lunar))
+        val blockH = row1H + rowGap + row2H
+
+        val brand = paint(blockH * 0.62f, accent, bold = true, scale = false)
+        fit(brand, poster.banner, WIDTH * 0.34f, blockH * 0.62f)
+
+        add(blockH) { canvas, topInt ->
+            val top = topInt.toFloat()
+            val leftX = PAD
+            val rightX = WIDTH - PAD
+            val centerX = WIDTH / 2f
+
+            val brandTop = top + (blockH - lineHeight(brand)) / 2f
+            drawTop(canvas, poster.banner, leftX, brandTop, brand)
+
+            val enTop = top + (row1H - lineHeight(en)) / 2f
+            drawCentered(canvas, poster.weekdayEn, centerX, enTop, en)
+            val solarTop = top + (row1H - lineHeight(solar)) / 2f
+            drawTop(canvas, solarText, rightX - solar.measureText(solarText), solarTop, solar)
+
+            val row2Top = top + row1H + rowGap
+            val zhTop = row2Top + (row2H - lineHeight(zh)) / 2f
+            drawCentered(canvas, poster.weekdayZh, centerX, zhTop, zh)
+            val lunarW = lunar.measureText(lunarText)
+            val lunarTop = row2Top + (row2H - lineHeight(lunar)) / 2f
+            drawTop(canvas, lunarText, rightX - lunarW, lunarTop, lunar)
+
+            val centerW = maxOf(en.measureText(poster.weekdayEn), zh.measureText(poster.weekdayZh))
+            val lineY = top + blockH / 2f
+            val fadeLen = 10f
+            val centerGap = 6f
+            drawFadeRule(
+                canvas,
+                centerX - centerW / 2f - centerGap - fadeLen,
+                centerX - centerW / 2f - centerGap,
+                lineY,
+                fadeInAtEnd = true,
+            )
+            drawFadeRule(
+                canvas,
+                centerX + centerW / 2f + centerGap,
+                centerX + centerW / 2f + centerGap + fadeLen,
+                lineY,
+                fadeInAtEnd = false,
+            )
+        }
+    }
+
+    /** 约 10px 横线，一端实色、一端透明。 */
+    private fun drawFadeRule(
+        canvas: Canvas,
+        xStart: Float,
+        xEnd: Float,
+        y: Float,
+        fadeInAtEnd: Boolean,
+    ) {
+        val ruleColor = activePalette.line
+        val startColor = if (fadeInAtEnd) Color.TRANSPARENT else ruleColor
+        val endColor = if (fadeInAtEnd) ruleColor else Color.TRANSPARENT
+        val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeWidth = 1.5f
+            style = Paint.Style.STROKE
+            shader = LinearGradient(xStart, y, xEnd, y, startColor, endColor, Shader.TileMode.CLAMP)
+        }
+        canvas.drawLine(xStart, y, xEnd, y, rule)
+    }
+
+    private fun drawKicker(text: String, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
+        val label = paint(32f, leaf, bold = true, scale = false)
+        val barH = 72f
+        add(barH) { canvas, topInt ->
+            val top = topInt.toFloat()
+            val rect = RectF(PAD, top, WIDTH - PAD, top + barH)
+            canvas.drawRoundRect(rect, 18f, 18f, fill(leafSoft))
+            val dotR = 7f
+            val gap = 14f
+            val textW = label.measureText(text)
+            val total = dotR * 2 + gap + textW
+            val start = (WIDTH - total) / 2f
+            val cy = top + barH / 2f
+            canvas.drawCircle(start + dotR, cy, dotR, fill(leaf))
+            val textTop = top + (barH - lineHeight(label)) / 2f
+            drawTop(canvas, text, start + dotR * 2 + gap, textTop, label)
+        }
+    }
+
+    private fun drawBlock(block: PosterBlock, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
+        if (block is PosterBlock.Wellness) {
+            drawWellness(block, add)
+            return
+        }
+        block.heading?.let { heading ->
+            val head = paint(36f, activePalette.accent, bold = true)
+            add(64f) { canvas, top ->
+                canvas.drawRoundRect(PAD, top + 10f, PAD + 8f, top + 46f, 3f, 3f, fill(activePalette.accent))
+                drawTop(canvas, heading, PAD + 24f, top + 6f, head)
+            }
+        }
+        when (block) {
+            is PosterBlock.News -> drawNews(block.items, add)
+            is PosterBlock.Lines -> drawLines(block.rows, add)
+            is PosterBlock.Cells -> if (block.columns.isNotEmpty()) {
+                drawTable(block.columns, block.rows, add)
+            } else {
+                drawCells(block.rows, add)
+            }
+            is PosterBlock.Wellness -> Unit
+        }
+        block.note?.takeIf { it.isNotBlank() }?.let { note ->
+            val notePaint = paint(24f, mute)
+            val text = layout(note, notePaint, (WIDTH - PAD * 2).toInt(), spacing = 4f)
+            add(12f + text.height) { canvas, top ->
+                canvas.save()
+                canvas.translate(PAD, top + 12f)
+                text.draw(canvas)
+                canvas.restore()
+            }
+        }
+        add(16f) { _, _ -> }
+    }
+
+    private fun drawWellness(block: PosterBlock.Wellness, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
+        val cardLeft = PAD
+        val cardRight = WIDTH - PAD
+        val inner = 40f
+        val textWidth = (cardRight - cardLeft - inner * 2).toInt()
+        val titlePaint = paint(40f, leaf, bold = true)
+        fit(titlePaint, block.title, textWidth.toFloat(), titlePaint.textSize)
+        val body = paint(34f, ink)
+        val tipPaint = paint(30f, tipInk)
+        val lineLayouts = block.lines.map { line ->
+            layout("${line.label}：${line.text}", body, textWidth, spacing = 10f)
+        }
+        val tipLayout = layout(block.tip, tipPaint, (textWidth - 48).toInt().coerceAtLeast(1), spacing = 8f)
+        val titleH = lineHeight(titlePaint)
+        val lineGap = 22f
+        val tipPad = 24f
+        val tipBoxH = tipLayout.height + tipPad * 2
+        val linesH = lineLayouts.sumOf { it.height } + lineGap * (lineLayouts.size - 1).coerceAtLeast(0)
+        val cardH = inner + titleH + 32f + linesH + 28f + tipBoxH + inner
+
+        add(cardH) { canvas, topInt ->
+            val top = topInt.toFloat()
+            val rect = RectF(cardLeft, top, cardRight, top + cardH)
+            canvas.drawRoundRect(rect, 28f, 28f, fill(leafCard))
+            val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2f
+                color = leafLine
+            }
+            canvas.drawRoundRect(rect, 28f, 28f, stroke)
+            drawTop(canvas, block.title, cardLeft + inner, top + inner, titlePaint)
+            var y = top + inner + titleH + 32f
+            lineLayouts.forEachIndexed { index, text ->
+                canvas.save()
+                canvas.translate(cardLeft + inner, y)
+                text.draw(canvas)
+                canvas.restore()
+                y += text.height
+                if (index < lineLayouts.lastIndex) y += lineGap
+            }
+            y += 28f
+            val tipRect = RectF(cardLeft + inner, y, cardRight - inner, y + tipBoxH)
+            canvas.drawRoundRect(tipRect, 16f, 16f, fill(tipPaper))
+            canvas.save()
+            canvas.translate(tipRect.left + tipPad, tipRect.top + tipPad)
+            tipLayout.draw(canvas)
+            canvas.restore()
+        }
+    }
+
+    private fun drawNews(items: List<String>, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
+        val body = paint(34f, ink)
+        val number = paint(34f, ink)
+        val contentWidth = WIDTH - PAD * 2
+        items.forEachIndexed { index, item ->
+            val prefix = "${index + 1}、"
+            val prefixWidth = number.measureText(prefix)
+            val text = layout(item, body, (contentWidth - prefixWidth).toInt(), spacing = 10f)
+            val gap = if (index == items.lastIndex) 0f else 20f
+            add(text.height + gap) { canvas, top ->
+                val baseline = top - body.fontMetrics.ascent
+                canvas.drawText(prefix, PAD, baseline, number)
+                canvas.save()
+                canvas.translate(PAD + prefixWidth, top.toFloat())
+                text.draw(canvas)
+                canvas.restore()
+            }
+        }
+    }
+
+    private fun drawLines(rows: List<LineRow>, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
+        val namePaint = paint(32f, ink, bold = true)
+        val valuePaint = paint(32f, ink, medium = true)
+        val rowHeight = 78f
+        rows.forEachIndexed { index, row ->
+            add(rowHeight) { canvas, top ->
+                val baseTop = top + (rowHeight - lineHeight(namePaint)) / 2f
+                val trail = paint(30f, toneColor(row.tone), medium = true)
+                val trailWidth = trail.measureText(row.trailing)
+                val valueWidth = valuePaint.measureText(row.value)
+                val right = WIDTH - PAD
+                drawTop(canvas, row.name, PAD, baseTop, namePaint)
+                drawTop(canvas, row.trailing, right - trailWidth, baseTop, trail)
+                val valueX = right - trailWidth - 36f - valueWidth
+                drawTop(canvas, row.value, valueX, baseTop, valuePaint)
+                if (index < rows.lastIndex) {
+                    val y = top + rowHeight - 1f
+                    canvas.drawLine(PAD, y, right, y, fill(activePalette.line))
+                }
+            }
+        }
+    }
+
+    private fun drawTable(columns: List<String>, rows: List<CellRow>, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
+        val namePaint = paint(30f, ink, bold = true)
+        val headPaint = paint(24f, mute)
+        val valuePaint = paint(28f, ink, medium = true)
+        val nameWidth = 176f
+        val colWidth = (WIDTH - PAD * 2 - nameWidth) / columns.size.coerceAtLeast(1)
+        val showDelta = rows.any { row -> row.cells.any { it.delta.isNotBlank() } }
+        val rowHeight = if (showDelta) 96f else 72f
+        add(50f) { canvas, top ->
+            columns.forEachIndexed { index, label ->
+                val center = PAD + nameWidth + colWidth * index + colWidth / 2f
+                drawCentered(canvas, label, center, top + 8f, headPaint)
+            }
+            val y = top + 46f
+            canvas.drawLine(PAD, y, WIDTH - PAD, y, fill(activePalette.line))
+        }
+        rows.forEachIndexed { index, row ->
+            add(rowHeight) { canvas, top ->
+                val nameTop = top + 14f
+                drawTop(canvas, row.name, PAD, nameTop, namePaint)
+                row.cells.forEachIndexed { column, cell ->
+                    val center = PAD + nameWidth + colWidth * column + colWidth / 2f
+                    val colored = cell.delta.isNotBlank() && cell.tone != Tone.Flat
+                    val pricePaint = when {
+                        cell.value == "—" -> paint(28f, mute, medium = true)
+                        colored -> paint(28f, toneColor(cell.tone), medium = true)
+                        else -> valuePaint
+                    }
+                    drawCentered(canvas, cell.value, center, top + 12f, pricePaint)
+                    if (cell.delta.isNotBlank()) {
+                        val deltaPaint = paint(22f, toneColor(cell.tone), medium = true)
+                        drawCentered(canvas, cell.delta, center, top + 12f + lineHeight(pricePaint) + 2f, deltaPaint)
+                    }
+                }
+                if (index < rows.lastIndex) {
+                    val y = top + rowHeight - 1f
+                    canvas.drawLine(PAD, y, WIDTH - PAD, y, fill(activePalette.line))
+                }
+            }
+        }
+    }
+
+    private fun drawCells(rows: List<CellRow>, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
+        val namePaint = paint(32f, ink, bold = true)
+        val valuePaint = paint(28f, ink, medium = true)
+        val labelPaint = paint(28f, mute)
+        rows.forEachIndexed { index, row ->
+            val pieces = measureCells(row, labelPaint, valuePaint)
+            val nameWidth = namePaint.measureText(row.name).coerceAtLeast(96f)
+            val textHeight = lineHeight(valuePaint)
+            val startX = PAD + nameWidth + 24f
+            val placed = placeCells(pieces, startX)
+            val lineCount = (placed.maxOfOrNull { it.line } ?: 0) + 1
+            val height = 18f + lineCount * (textHeight + 14f)
+            add(height) { canvas, top ->
+                val firstTop = top + 18f + (textHeight - lineHeight(namePaint)) / 2f
+                drawTop(canvas, row.name, PAD, firstTop.coerceAtLeast(top + 8f), namePaint)
+                placed.forEach { spot ->
+                    val cellTop = top + 18f + spot.line * (textHeight + 14f)
+                    drawCell(canvas, spot.piece, spot.x, cellTop, labelPaint, valuePaint)
+                }
+                if (index < rows.lastIndex) {
+                    val y = top + height - 1f
+                    canvas.drawLine(PAD, y, WIDTH - PAD, y, fill(activePalette.line))
+                }
+            }
+        }
+    }
+
+    private class Spot(val piece: Piece, val x: Float, val line: Int)
+
+    private fun placeCells(pieces: List<Piece>, startX: Float): List<Spot> {
+        val spots = mutableListOf<Spot>()
+        var x = startX
+        var lineIndex = 0
+        pieces.forEach { piece ->
+            if (x > PAD && x + piece.width > WIDTH - PAD) {
+                lineIndex++
+                x = PAD
+            }
+            spots += Spot(piece, x, lineIndex)
+            x += piece.width
+        }
+        return spots
+    }
+
+    private class Piece(val cell: Cell, val width: Float)
+
+    private fun measureCells(row: CellRow, labelPaint: TextPaint, valuePaint: TextPaint): List<Piece> {
+        return row.cells.map { cell ->
+            val label = "${cell.label} "
+            val delta = if (cell.delta.isBlank()) "" else " ${cell.delta}"
+            val width = labelPaint.measureText(label) + valuePaint.measureText(cell.value) +
+                paint(26f, toneColor(cell.tone), medium = true).measureText(delta) + 26f
+            Piece(cell, width)
+        }
+    }
+
+    private fun drawCell(canvas: Canvas, piece: Piece, x: Float, top: Float, labelPaint: TextPaint, valuePaint: TextPaint) {
+        val cell = piece.cell
+        val label = "${cell.label} "
+        drawTop(canvas, label, x, top, labelPaint)
+        val valueX = x + labelPaint.measureText(label)
+        drawTop(canvas, cell.value, valueX, top, valuePaint)
+        if (cell.delta.isNotBlank()) {
+            val deltaPaint = paint(26f, toneColor(cell.tone), medium = true)
+            val deltaX = valueX + valuePaint.measureText(cell.value) + 8f
+            val deltaTop = top + (lineHeight(valuePaint) - lineHeight(deltaPaint)) / 2f
+            drawTop(canvas, cell.delta, deltaX, deltaTop, deltaPaint)
+        }
+    }
+
+    private fun drawQuoteRow(
+        poster: Poster,
+        toolIcon: Bitmap?,
+        add: (Float, (Canvas, Int) -> Unit) -> Unit,
+    ) {
+        val quote = paint(32f, quoteBlue, bold = true)
+        val lineH = lineHeight(quote)
+        val lineSpacing = 12f
+        val hasIcon = toolIcon != null
+        val iconSize = if (hasIcon) lineH * 3f + lineSpacing * 2f else 0f
+        val iconGap = if (hasIcon) 20f else 0f
+        val textWidth = (WIDTH - PAD * 2 - iconSize - iconGap).toInt().coerceAtLeast(1)
+        val body = layout(poster.quote, quote, textWidth, spacing = lineSpacing)
+        val rowH = maxOf(iconSize, body.height.toFloat())
+
+        add(28f) { canvas, top ->
+            canvas.drawLine(PAD, top + 8f, WIDTH - PAD, top + 8f, fill(activePalette.line))
+        }
+        add(rowH) { canvas, topInt ->
+            val top = topInt.toFloat()
+            val iconTop = top + (rowH - iconSize) / 2f
+            toolIcon?.let { icon ->
+                val dst = RectF(PAD, iconTop, PAD + iconSize, iconTop + iconSize)
+                val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                val corner = 12f
+                canvas.save()
+                canvas.clipPath(
+                    Path().apply { addRoundRect(dst, corner, corner, Path.Direction.CW) },
+                )
+                canvas.drawBitmap(icon, null, dst, bitmapPaint)
+                canvas.restore()
+            }
+            val textTop = top + (rowH - body.height) / 2f
+            canvas.save()
+            canvas.translate(PAD + iconSize + iconGap, textTop)
+            body.draw(canvas)
+            canvas.restore()
+        }
+    }
+
+    private fun drawDisclaimer(text: String, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
+        val body = paint(20f, mute, scale = false)
+        val layout = layout(text, body, (WIDTH - PAD * 2).toInt(), Layout.Alignment.ALIGN_CENTER, spacing = 5f)
+        add(16f) { _, _ -> }
+        add(12f + layout.height) { canvas, top ->
+            canvas.drawLine(PAD, top + 4f, WIDTH - PAD, top + 4f, fill(activePalette.line))
+            canvas.save()
+            canvas.translate(PAD, top + 12f)
+            layout.draw(canvas)
+            canvas.restore()
+        }
+    }
+
+    private fun drawCentered(canvas: Canvas, text: String, cx: Float, top: Float, paint: TextPaint) {
+        val width = paint.measureText(text)
+        drawTop(canvas, text, cx - width / 2f, top, paint)
+    }
+
+    private fun drawTop(canvas: Canvas, text: String, x: Float, top: Float, paint: TextPaint) {
+        canvas.drawText(text, x, top - paint.fontMetrics.ascent, paint)
+    }
+
+    private fun lineHeight(paint: TextPaint): Float {
+        val metrics = paint.fontMetrics
+        return metrics.descent - metrics.ascent
+    }
+
+    private fun fit(paint: TextPaint, text: String, maxWidth: Float, preferred: Float) {
+        var size = preferred
+        paint.textSize = size
+        while (size > 22f && paint.measureText(text) > maxWidth) {
+            size -= 1f
+            paint.textSize = size
+        }
+    }
+
+    private fun layout(
+        text: CharSequence,
+        paint: TextPaint,
+        width: Int,
+        align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL,
+        spacing: Float = 0f,
+    ): StaticLayout {
+        return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1))
+            .setAlignment(align)
+            .setIncludePad(false)
+            .setLineSpacing(spacing, 1f)
+            .build()
+    }
+
+    private fun paint(
+        size: Float,
+        color: Int,
+        bold: Boolean = false,
+        medium: Boolean = false,
+        scale: Boolean = true,
+    ): TextPaint {
+        return TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = size + if (scale) fontDelta else 0f
+            this.color = color
+            typeface = when {
+                bold -> Typeface.create("sans-serif", Typeface.BOLD)
+                medium -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                else -> Typeface.create("sans-serif", Typeface.NORMAL)
+            }
+            isSubpixelText = true
+        }
+    }
+
+    private fun fill(color: Int): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+
+    private fun toneColor(tone: Tone): Int = when (tone) {
+        Tone.Up -> activePalette.accent
+        Tone.Down -> down
+        Tone.Flat -> ink
+    }
+}

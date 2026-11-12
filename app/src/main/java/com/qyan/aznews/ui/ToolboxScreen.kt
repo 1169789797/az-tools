@@ -1,0 +1,101 @@
+package com.qyan.aznews.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qyan.aznews.toolbox.Toolbox
+import com.qyan.aznews.ui.theme.Card
+import com.qyan.aznews.ui.theme.Ink
+import com.qyan.aznews.ui.theme.Line
+import com.qyan.aznews.ui.theme.Mute
+import com.qyan.aznews.ui.theme.Red
+
+@Composable
+fun ToolboxScreen(onOpen: (String) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+    ) {
+        Spacer(Modifier.height(20.dp))
+        Text("阿Z工具", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text("常用的小工具放在一起，后面还可以继续加。", color = Mute, fontSize = 14.sp)
+        Spacer(Modifier.height(20.dp))
+        Toolbox.tools.forEach { tool ->
+            Surface(
+                color = Card,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+                    .border(1.dp, Line, RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { onOpen(tool.id) },
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(
+                        painter = painterResource(tool.iconRes),
+                        contentDescription = tool.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                    )
+                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                        Text(tool.title, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(tool.summary, color = Mute, fontSize = 13.sp, lineHeight = 18.sp)
+                    }
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Mute,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        TextButton(
+            onClick = { onOpen("about") },
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+            Text("关于我们", color = Red, fontSize = 14.sp)
+        }
+        Spacer(Modifier.height(20.dp))
+    }
+}
