@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -32,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qyan.aznews.section.NewsHistoryItem
+import com.qyan.aznews.ui.theme.AzCardShapeMedium
 import com.qyan.aznews.ui.theme.Card
 import com.qyan.aznews.ui.theme.Ink
 import com.qyan.aznews.ui.theme.Line
@@ -75,11 +75,11 @@ fun NewsHistoryScreen(items: List<NewsHistoryItem>, onBack: () -> Unit) {
                 Surface(
                     onClick = { opened = if (expanded) null else day.date },
                     color = Card,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = AzCardShapeMedium,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 10.dp)
-                        .border(1.dp, Line, RoundedCornerShape(14.dp)),
+                        .border(1.dp, Line, AzCardShapeMedium),
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Text(day.label, color = Red, fontSize = 15.sp, fontWeight = FontWeight.Bold)

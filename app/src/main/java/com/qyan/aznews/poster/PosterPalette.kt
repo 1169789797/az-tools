@@ -142,8 +142,43 @@ object PosterPalettes {
         ),
     )
 
+    /**
+     * 方案 C（商务冷灰蓝），索引 0 = 周一 … 6 = 周日。
+     * 浅米白底 + 低饱和冷灰蓝点缀，克制专业，适合金融资讯阅读。
+     */
+    val schemeBusiness: List<PosterPalette> = listOf(
+        PosterPalette.entry(
+            "星期一", "#475569", "#FAF9F6", "#E2E8F0", "#F1F5F9", "#CBD5E1", "#E2E8F0",
+            colorName = "石板灰",
+        ),
+        PosterPalette.entry(
+            "星期二", "#0284C7", "#FAF9F6", "#BAE6FD", "#F0F9FF", "#BAE6FD", "#E0F2FE",
+            colorName = "晴空蓝",
+        ),
+        PosterPalette.entry(
+            "星期三", "#0E7490", "#FAF9F6", "#A5F3FC", "#ECFEFF", "#A5F3FC", "#CFFAFE",
+            colorName = "青碧",
+        ),
+        PosterPalette.entry(
+            "星期四", "#4F46E5", "#FAF9F6", "#C7D2FE", "#EEF2FF", "#C7D2FE", "#E0E7FF",
+            colorName = "靛蓝",
+        ),
+        PosterPalette.entry(
+            "星期五", "#2563EB", "#FAF9F6", "#BFDBFE", "#EFF6FF", "#BFDBFE", "#DBEAFE",
+            colorName = "商务蓝",
+        ),
+        PosterPalette.entry(
+            "星期六", "#0D9488", "#FAF9F6", "#99F6E4", "#F0FDFA", "#99F6E4", "#CCFBF1",
+            colorName = "松石",
+        ),
+        PosterPalette.entry(
+            "星期日", "#64748B", "#FAF9F6", "#CBD5E1", "#F8FAFC", "#CBD5E1", "#F1F5F9",
+            colorName = "雾蓝灰",
+        ),
+    )
+
     /** 当前生效的星期配色表。 */
-    private val active: List<PosterPalette> = schemeMorandi
+    private val active: List<PosterPalette> = schemeBusiness
 
     val all: List<PosterPalette> = active
 

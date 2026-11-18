@@ -60,6 +60,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qyan.aznews.poster.Today
+import com.qyan.aznews.ui.theme.AzButtonShape
+import com.qyan.aznews.ui.theme.AzCardShape
+import com.qyan.aznews.ui.theme.AzCardShapeLarge
+import com.qyan.aznews.ui.theme.AzCardShapeMedium
 import com.qyan.aznews.ui.theme.Ink
 import com.qyan.aznews.ui.theme.Line
 import com.qyan.aznews.ui.theme.Mute
@@ -135,10 +139,10 @@ private fun WellnessEditor(vm: WellnessViewModel, state: WellnessUiState, onBack
             Spacer(Modifier.height(16.dp))
             Surface(
                 color = Color(0xFFF3F8F2),
-                shape = RoundedCornerShape(16.dp),
+                shape = AzCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, LeafLine, RoundedCornerShape(16.dp)),
+                    .border(1.dp, LeafLine, AzCardShape),
             ) {
                 Box(
                     Modifier
@@ -182,7 +186,7 @@ private fun WellnessEditor(vm: WellnessViewModel, state: WellnessUiState, onBack
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Surface(color = LeafSoft, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = LeafSoft, shape = AzCardShapeMedium, modifier = Modifier.fillMaxWidth()) {
                 Row(
                     Modifier.padding(vertical = 14.dp),
                     horizontalArrangement = Arrangement.Center,
@@ -200,10 +204,10 @@ private fun WellnessEditor(vm: WellnessViewModel, state: WellnessUiState, onBack
             Spacer(Modifier.height(16.dp))
             Surface(
                 color = LeafCard,
-                shape = RoundedCornerShape(18.dp),
+                shape = AzCardShapeLarge,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, LeafLine, RoundedCornerShape(18.dp)),
+                    .border(1.dp, LeafLine, AzCardShapeLarge),
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
@@ -231,10 +235,10 @@ private fun WellnessEditor(vm: WellnessViewModel, state: WellnessUiState, onBack
             Spacer(Modifier.height(16.dp))
             Surface(
                 color = LeafCard,
-                shape = RoundedCornerShape(18.dp),
+                shape = AzCardShapeLarge,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, LeafLine, RoundedCornerShape(18.dp)),
+                    .border(1.dp, LeafLine, AzCardShapeLarge),
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
@@ -288,7 +292,7 @@ private fun WellnessEditor(vm: WellnessViewModel, state: WellnessUiState, onBack
                     onClick = { vm.generate() },
                     enabled = !state.generating,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = AzButtonShape,
                     colors = ButtonDefaults.buttonColors(containerColor = Leaf, contentColor = Color.White),
                 ) {
                     if (state.generating) {

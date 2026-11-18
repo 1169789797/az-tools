@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -59,6 +58,8 @@ import com.qyan.aznews.poster.PosterFontScale
 import com.qyan.aznews.poster.PosterPalettes
 import com.qyan.aznews.poster.Today
 import com.qyan.aznews.section.InfoSection
+import com.qyan.aznews.ui.theme.AzButtonShape
+import com.qyan.aznews.ui.theme.AzCardShape
 import com.qyan.aznews.ui.theme.Card
 import com.qyan.aznews.ui.theme.Ink
 import com.qyan.aznews.ui.theme.Line
@@ -102,10 +103,10 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
             Spacer(Modifier.height(16.dp))
             Surface(
                 color = palette.previewSurfaceCompose,
-                shape = RoundedCornerShape(16.dp),
+                shape = AzCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, palette.previewBorderCompose, RoundedCornerShape(16.dp)),
+                    .border(1.dp, palette.previewBorderCompose, AzCardShape),
             ) {
                 Box(
                     Modifier
@@ -199,10 +200,10 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
             Spacer(Modifier.height(8.dp))
             Surface(
                 color = Card,
-                shape = RoundedCornerShape(16.dp),
+                shape = AzCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Line, RoundedCornerShape(16.dp)),
+                    .border(1.dp, Line, AzCardShape),
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text("正文字号", color = Mute, fontSize = 12.sp)
@@ -294,7 +295,7 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
                     onClick = { vm.generate() },
                     enabled = !state.generating && !state.refreshingNews,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = AzButtonShape,
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
                 ) {
                     if (state.generating) {
@@ -334,10 +335,10 @@ private fun SectionCard(
 ) {
     Surface(
         color = Card,
-        shape = RoundedCornerShape(16.dp),
+        shape = AzCardShape,
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, Line, RoundedCornerShape(16.dp)),
+            .border(1.dp, Line, AzCardShape),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

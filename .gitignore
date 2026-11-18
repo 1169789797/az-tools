@@ -12,3 +12,5 @@ captures/
 *.aab
 output/
 /.history
+/test/
+/preview/

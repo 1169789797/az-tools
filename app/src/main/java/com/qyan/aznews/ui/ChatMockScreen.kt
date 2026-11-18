@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.qyan.aznews.ui.theme.AzButtonShape
 import com.qyan.aznews.ui.theme.Ink
 import com.qyan.aznews.ui.theme.Line
 import com.qyan.aznews.ui.theme.Mute
@@ -179,7 +180,7 @@ private fun ChatMockEditor(vm: ChatMockViewModel, state: ChatMockUiState, onBack
                     onClick = { vm.generate() },
                     enabled = !state.generating,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = AzButtonShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ChatAccent,
                         contentColor = Color.White,

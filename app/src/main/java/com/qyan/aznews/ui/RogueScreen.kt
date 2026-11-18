@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -41,6 +40,7 @@ import com.qyan.aznews.rogue.EndingGuide
 import com.qyan.aznews.rogue.RogueEnding
 import com.qyan.aznews.rogue.RogueTheme
 import com.qyan.aznews.rogue.RogueThemes
+import com.qyan.aznews.ui.theme.AzCardShape
 import com.qyan.aznews.ui.theme.Card
 import com.qyan.aznews.ui.theme.Ink
 import com.qyan.aznews.ui.theme.Line
@@ -128,10 +128,10 @@ private fun ThemeList(
         Spacer(Modifier.height(16.dp))
         Surface(
             color = Card,
-            shape = RoundedCornerShape(16.dp),
+            shape = AzCardShape,
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, Line, RoundedCornerShape(16.dp))
+                .border(1.dp, Line, AzCardShape)
                 .clickable(onClick = onOpenCompare),
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -149,11 +149,11 @@ private fun ThemeList(
         RogueThemes.all.forEach { theme ->
             Surface(
                 color = Card,
-                shape = RoundedCornerShape(16.dp),
+                shape = AzCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
-                    .border(1.dp, Line, RoundedCornerShape(16.dp))
+                    .border(1.dp, Line, AzCardShape)
                     .clickable { onOpen(theme.id) },
             ) {
                 Row(
@@ -234,11 +234,11 @@ private fun ThemeCompare(
         RogueThemes.byOrder.forEach { theme ->
             Surface(
                 color = Card,
-                shape = RoundedCornerShape(16.dp),
+                shape = AzCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
-                    .border(1.dp, Line, RoundedCornerShape(16.dp))
+                    .border(1.dp, Line, AzCardShape)
                     .clickable { onOpenTheme(theme.id) },
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -330,11 +330,11 @@ private fun ThemeHub(
         theme.endings.forEachIndexed { index, ending ->
             Surface(
                 color = Card,
-                shape = RoundedCornerShape(16.dp),
+                shape = AzCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
-                    .border(1.dp, Line, RoundedCornerShape(16.dp))
+                    .border(1.dp, Line, AzCardShape)
                     .clickable { onOpenEnding(index) },
             ) {
                 Row(

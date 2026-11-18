@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -35,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qyan.aznews.BuildConfig
 import com.qyan.aznews.toolbox.Toolbox
+import com.qyan.aznews.ui.theme.AzCardShape
 import com.qyan.aznews.ui.theme.Card
 import com.qyan.aznews.ui.theme.Ink
 import com.qyan.aznews.ui.theme.Line
@@ -115,10 +115,10 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(20.dp))
         Surface(
             color = Card,
-            shape = RoundedCornerShape(16.dp),
+            shape = AzCardShape,
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, Line, RoundedCornerShape(16.dp)),
+                .border(1.dp, Line, AzCardShape),
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 AboutRow("应用名称", info.appName)
@@ -127,17 +127,17 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 AboutRow("构建类型", info.buildType)
                 AboutRow("构建时间", info.buildTime)
                 AboutRow("包名", info.packageName)
-                AboutRow("最低系统", "Android ${info.minSdk}")
-                AboutRow("目标系统", "Android ${info.targetSdk}", last = true)
+                AboutRow("最低系统", androidVersionOf(info.minSdk), "API ${info.minSdk}")
+                AboutRow("目标系统", androidVersionOf(info.targetSdk), "API ${info.targetSdk}", last = true)
             }
         }
         Spacer(Modifier.height(16.dp))
         Surface(
             color = Card,
-            shape = RoundedCornerShape(16.dp),
+            shape = AzCardShape,
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, Line, RoundedCornerShape(16.dp)),
+                .border(1.dp, Line, AzCardShape),
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Text("内置工具", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -162,8 +162,29 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
+private val SDNAMES = mapOf(
+    26 to "Android 8.0 Oreo",
+    27 to "Android 8.1 Oreo",
+    28 to "Android 9.0 Pie",
+    29 to "Android 10",
+    30 to "Android 11",
+    31 to "Android 12",
+    32 to "Android 12L",
+    33 to "Android 13",
+    34 to "Android 14",
+    35 to "Android 15",
+)
+
+private fun androidVersionOf(apiLevel: Int): String =
+    SDNAMES[apiLevel] ?: "Android API $apiLevel"
+
 @Composable
-private fun AboutRow(label: String, value: String, last: Boolean = false) {
+private fun AboutRow(
+    label: String,
+    value: String,
+    subtitle: String? = null,
+    last: Boolean = false,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -176,13 +197,22 @@ private fun AboutRow(label: String, value: String, last: Boolean = false) {
             fontSize = 13.sp,
             modifier = Modifier.width(88.dp),
         )
-        Text(
-            value,
-            color = Ink,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            lineHeight = 20.sp,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                value,
+                color = Ink,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 20.sp,
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    color = Mute,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                )
+            }
+        }
     }
 }

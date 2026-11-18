@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -32,6 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qyan.aznews.toolbox.Toolbox
+import com.qyan.aznews.ui.theme.AzCardShape
+import com.qyan.aznews.ui.theme.AzThumbShape
 import com.qyan.aznews.ui.theme.Card
 import com.qyan.aznews.ui.theme.Ink
 import com.qyan.aznews.ui.theme.Line
@@ -56,12 +57,12 @@ fun ToolboxScreen(onOpen: (String) -> Unit) {
         Toolbox.tools.forEach { tool ->
             Surface(
                 color = Card,
-                shape = RoundedCornerShape(16.dp),
+                shape = AzCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
-                    .border(1.dp, Line, RoundedCornerShape(16.dp))
-                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, Line, AzCardShape)
+                    .clip(AzCardShape)
                     .clickable { onOpen(tool.id) },
             ) {
                 Row(
@@ -74,7 +75,7 @@ fun ToolboxScreen(onOpen: (String) -> Unit) {
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(52.dp)
-                            .clip(RoundedCornerShape(12.dp)),
+                            .clip(AzThumbShape),
                     )
                     Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                         Text(tool.title, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)

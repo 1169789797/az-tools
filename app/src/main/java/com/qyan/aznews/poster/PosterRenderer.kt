@@ -87,7 +87,7 @@ object PosterRenderer {
         }
 
         poster.blocks.forEachIndexed { index, block ->
-            if (index > 0) gap(18f)
+            if (index > 0) gap(12f)
             drawBlock(block, ::add)
         }
 
@@ -142,43 +142,50 @@ object PosterRenderer {
         val accent = activePalette.accent
         val en = paint(28f, accent, medium = true, scale = false).apply { letterSpacing = 0.04f }
         val zh = paint(36f, accent, bold = true, scale = false)
-        val solar = paint(26f, ink, medium = true, scale = false)
-        val lunar = paint(24f, mute, scale = false)
+        val solarPaint = paint(24f, ink, medium = true, scale = false)
+        val lunarPaint = paint(22f, mute, scale = false)
 
         val solarText = poster.solarTop + poster.solarBottom
         val lunarText = poster.lunarTop + poster.lunarBottom
 
         val rowGap = 10f
-        val row1H = maxOf(lineHeight(en), lineHeight(solar))
-        val row2H = maxOf(lineHeight(zh), lineHeight(lunar))
+        val row1H = lineHeight(en)
+        val row2H = lineHeight(zh)
         val blockH = row1H + rowGap + row2H
 
-        val brand = paint(blockH * 0.62f, accent, bold = true, scale = false)
-        fit(brand, poster.banner, WIDTH * 0.34f, blockH * 0.62f)
+        val dateGap = 4f
+        val dateTotalH = lineHeight(solarPaint) + dateGap + lineHeight(lunarPaint)
+        val baseHeaderH = maxOf(blockH, dateTotalH)
+        val headerH = baseHeaderH + 20f
 
-        add(blockH) { canvas, topInt ->
+        val brand = paint(18f, accent, bold = true, scale = false)
+        fit(brand, poster.banner, WIDTH * 0.34f, 18f)
+
+        add(headerH) { canvas, topInt ->
             val top = topInt.toFloat()
             val leftX = PAD
             val rightX = WIDTH - PAD
             val centerX = WIDTH / 2f
 
-            val brandTop = top + (blockH - lineHeight(brand)) / 2f
+            val brandTop = top + (headerH - lineHeight(brand)) / 2f
             drawTop(canvas, poster.banner, leftX, brandTop, brand)
 
             val enTop = top + (row1H - lineHeight(en)) / 2f
             drawCentered(canvas, poster.weekdayEn, centerX, enTop, en)
-            val solarTop = top + (row1H - lineHeight(solar)) / 2f
-            drawTop(canvas, solarText, rightX - solar.measureText(solarText), solarTop, solar)
 
             val row2Top = top + row1H + rowGap
             val zhTop = row2Top + (row2H - lineHeight(zh)) / 2f
             drawCentered(canvas, poster.weekdayZh, centerX, zhTop, zh)
-            val lunarW = lunar.measureText(lunarText)
-            val lunarTop = row2Top + (row2H - lineHeight(lunar)) / 2f
-            drawTop(canvas, lunarText, rightX - lunarW, lunarTop, lunar)
+
+            // 右上：公历一行 + 农历一行，都右对齐
+            val solarW = solarPaint.measureText(solarText)
+            val lunarW = lunarPaint.measureText(lunarText)
+            val dateRightTop = top + (headerH - dateTotalH) / 2f
+            drawTop(canvas, solarText, rightX - solarW, dateRightTop, solarPaint)
+            drawTop(canvas, lunarText, rightX - lunarW, dateRightTop + lineHeight(solarPaint) + dateGap, lunarPaint)
 
             val centerW = maxOf(en.measureText(poster.weekdayEn), zh.measureText(poster.weekdayZh))
-            val lineY = top + blockH / 2f
+            val lineY = top + headerH / 2f
             val fadeLen = 10f
             val centerGap = 6f
             drawFadeRule(
@@ -241,34 +248,69 @@ object PosterRenderer {
             drawWellness(block, add)
             return
         }
+        // 先把板块内部内容攒进 inner buffer
+        val inner = mutableListOf<Command>()
+        val innerAdd: (Float, (Canvas, Int) -> Unit) -> Unit = { height, draw ->
+            inner += Command(height.toInt().coerceAtLeast(0), draw)
+        }
         block.heading?.let { heading ->
-            val head = paint(36f, activePalette.accent, bold = true)
-            add(64f) { canvas, top ->
-                canvas.drawRoundRect(PAD, top + 10f, PAD + 8f, top + 46f, 3f, 3f, fill(activePalette.accent))
-                drawTop(canvas, heading, PAD + 24f, top + 6f, head)
+            val head = paint(32f, activePalette.accent, bold = true)
+            innerAdd(52f) { canvas, top ->
+                drawTop(canvas, heading, PAD, top + 8f, head)
             }
+            innerAdd(8f) { _, _ -> }
         }
         when (block) {
-            is PosterBlock.News -> drawNews(block.items, add)
-            is PosterBlock.Lines -> drawLines(block.rows, add)
+            is PosterBlock.News -> drawNews(block.items, innerAdd)
+            is PosterBlock.Lines -> drawLines(block.rows, innerAdd)
             is PosterBlock.Cells -> if (block.columns.isNotEmpty()) {
-                drawTable(block.columns, block.rows, add)
+                drawTable(block.columns, block.rows, innerAdd)
             } else {
-                drawCells(block.rows, add)
+                drawCells(block.rows, innerAdd)
             }
             is PosterBlock.Wellness -> Unit
         }
         block.note?.takeIf { it.isNotBlank() }?.let { note ->
-            val notePaint = paint(24f, mute)
-            val text = layout(note, notePaint, (WIDTH - PAD * 2).toInt(), spacing = 4f)
-            add(12f + text.height) { canvas, top ->
+            val notePaint = paint(22f, mute)
+            val text = layout(note, notePaint, (WIDTH - PAD * 2 - 36f).toInt(), spacing = 4f)
+            innerAdd(10f + text.height) { canvas, top ->
                 canvas.save()
-                canvas.translate(PAD, top + 12f)
+                canvas.translate(PAD + 24f, top + 10f)
                 text.draw(canvas)
                 canvas.restore()
             }
         }
-        add(16f) { _, _ -> }
+        innerAdd(18f) { _, _ -> }
+
+        // 卡片参数
+        val cardPadX = 18f
+        val cardPadTop = 14f
+        val cardPadBottom = 6f
+        val innerHeight = inner.sumOf { it.height }.toFloat()
+        val totalHeight = innerHeight + cardPadTop + cardPadBottom
+
+        // 外层卡片 + 内部内容
+        add(totalHeight + 16f) { canvas, topInt ->
+            val top = topInt.toFloat()
+            val rect = RectF(
+                PAD - cardPadX,
+                top,
+                WIDTH - PAD + cardPadX,
+                top + totalHeight,
+            )
+            canvas.drawRoundRect(rect, 22f, 22f, fill(Color.WHITE))
+            val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 1f
+                color = activePalette.line
+            }
+            canvas.drawRoundRect(rect, 22f, 22f, stroke)
+            var y = top + cardPadTop
+            inner.forEach { cmd ->
+                cmd.draw(canvas, y.toInt())
+                y += cmd.height
+            }
+        }
     }
 
     private fun drawWellness(block: PosterBlock.Wellness, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
@@ -322,19 +364,20 @@ object PosterRenderer {
     }
 
     private fun drawNews(items: List<String>, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
-        val body = paint(34f, ink)
-        val number = paint(34f, ink)
+        val body = paint(32f, ink)
+        val number = paint(32f, activePalette.accent, bold = true)
+        val numberGap = 12f
         val contentWidth = WIDTH - PAD * 2
         items.forEachIndexed { index, item ->
-            val prefix = "${index + 1}、"
+            val prefix = "${index + 1}."
             val prefixWidth = number.measureText(prefix)
-            val text = layout(item, body, (contentWidth - prefixWidth).toInt(), spacing = 10f)
-            val gap = if (index == items.lastIndex) 0f else 20f
+            val text = layout(item, body, (contentWidth - prefixWidth - numberGap).toInt(), spacing = 14f)
+            val gap = if (index == items.lastIndex) 0f else 26f
             add(text.height + gap) { canvas, top ->
-                val baseline = top - body.fontMetrics.ascent
+                val baseline = top - number.fontMetrics.ascent
                 canvas.drawText(prefix, PAD, baseline, number)
                 canvas.save()
-                canvas.translate(PAD + prefixWidth, top.toFloat())
+                canvas.translate(PAD + prefixWidth + numberGap, top.toFloat())
                 text.draw(canvas)
                 canvas.restore()
             }
@@ -481,12 +524,11 @@ object PosterRenderer {
         toolIcon: Bitmap?,
         add: (Float, (Canvas, Int) -> Unit) -> Unit,
     ) {
-        val quote = paint(32f, quoteBlue, bold = true)
-        val lineH = lineHeight(quote)
+        val quote = paint(30f, quoteBlue, bold = true)
         val lineSpacing = 12f
         val hasIcon = toolIcon != null
-        val iconSize = if (hasIcon) lineH * 3f + lineSpacing * 2f else 0f
-        val iconGap = if (hasIcon) 20f else 0f
+        val iconSize = if (hasIcon) 104f else 0f
+        val iconGap = if (hasIcon) 24f else 0f
         val textWidth = (WIDTH - PAD * 2 - iconSize - iconGap).toInt().coerceAtLeast(1)
         val body = layout(poster.quote, quote, textWidth, spacing = lineSpacing)
         val rowH = maxOf(iconSize, body.height.toFloat())
@@ -496,11 +538,17 @@ object PosterRenderer {
         }
         add(rowH) { canvas, topInt ->
             val top = topInt.toFloat()
-            val iconTop = top + (rowH - iconSize) / 2f
+            val textTop = top + (rowH - body.height) / 2f
+            canvas.save()
+            canvas.translate(PAD, textTop)
+            body.draw(canvas)
+            canvas.restore()
             toolIcon?.let { icon ->
-                val dst = RectF(PAD, iconTop, PAD + iconSize, iconTop + iconSize)
+                val iconLeft = WIDTH - PAD - iconSize
+                val iconTop = top + rowH - iconSize
+                val dst = RectF(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize)
                 val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-                val corner = 12f
+                val corner = 24f
                 canvas.save()
                 canvas.clipPath(
                     Path().apply { addRoundRect(dst, corner, corner, Path.Direction.CW) },
@@ -508,11 +556,6 @@ object PosterRenderer {
                 canvas.drawBitmap(icon, null, dst, bitmapPaint)
                 canvas.restore()
             }
-            val textTop = top + (rowH - body.height) / 2f
-            canvas.save()
-            canvas.translate(PAD + iconSize + iconGap, textTop)
-            body.draw(canvas)
-            canvas.restore()
         }
     }
 

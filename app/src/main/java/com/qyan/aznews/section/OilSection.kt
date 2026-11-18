@@ -80,6 +80,7 @@ object OilSection : InfoSection {
             heading = "油价",
             kind = PayloadKind.Cells,
             cells = rows,
+            columns = listOf("92#", "95#", "0#"),
             note = note,
         )
     }

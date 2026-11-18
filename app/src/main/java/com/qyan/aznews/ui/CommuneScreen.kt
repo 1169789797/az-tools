@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -45,6 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qyan.aznews.commune.CommuneChapters
+import com.qyan.aznews.ui.theme.AzCardShape
+import com.qyan.aznews.ui.theme.AzCardShapeMedium
 import com.qyan.aznews.ui.theme.Card
 import com.qyan.aznews.ui.theme.Ink
 import com.qyan.aznews.ui.theme.Line
@@ -107,11 +108,11 @@ private fun ChapterList(lastRead: Int, onBack: () -> Unit, onOpen: (Int) -> Unit
         CommuneChapters.all.forEachIndexed { index, chapter ->
             Surface(
                 color = Card,
-                shape = RoundedCornerShape(16.dp),
+                shape = AzCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
-                    .border(1.dp, Line, RoundedCornerShape(16.dp))
+                    .border(1.dp, Line, AzCardShape)
                     .clickable { onOpen(index) },
             ) {
                 Row(
@@ -186,10 +187,10 @@ private fun ChapterReader(index: Int, onBack: () -> Unit, onOpen: (Int) -> Unit)
 private fun QuoteCard(text: String, source: String) {
     Surface(
         color = Card,
-        shape = RoundedCornerShape(14.dp),
+        shape = AzCardShapeMedium,
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, Line, RoundedCornerShape(14.dp)),
+            .border(1.dp, Line, AzCardShapeMedium),
     ) {
         Row(Modifier.height(IntrinsicSize.Min)) {
             Box(
