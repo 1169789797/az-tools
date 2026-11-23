@@ -7,6 +7,7 @@ data class Poster(
     val weekdayEn: String,
     val weekdayZh: String,
     val motto: String,
+    val dayOfMonth: Int,
     val lunarTop: String,
     val lunarBottom: String,
     val solarTop: String,

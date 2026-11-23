@@ -45,6 +45,7 @@ data class Cell(
     val value: String,
     val delta: String,
     val tone: Tone,
+    val inlineDelta: Boolean = false,
 )
 
 data class CellRow(

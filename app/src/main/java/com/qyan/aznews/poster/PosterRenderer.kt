@@ -42,6 +42,7 @@ object PosterRenderer {
 
     private var fontDelta = 0f
     private var activePalette: PosterPalette = PosterPalettes.forToday()
+    private var activeHeaderStyle: PosterHeaderStyle = PosterHeaderStyle.Band
 
     private val ink = Color.parseColor("#1C1C1C")
     private val mute = Color.parseColor("#8E8A86")
@@ -61,9 +62,11 @@ object PosterRenderer {
         fontScale: PosterFontScale = PosterFontScale.Small,
         toolIcon: Bitmap? = null,
         palette: PosterPalette = PosterPalettes.forToday(),
+        headerStyle: PosterHeaderStyle = PosterHeaderStyle.Band,
     ): Bitmap {
         fontDelta = fontScale.delta
         activePalette = palette
+        activeHeaderStyle = headerStyle
         try {
             return renderInner(poster, toolIcon)
         } finally {
@@ -78,9 +81,9 @@ object PosterRenderer {
         }
         fun gap(height: Float) = add(height) { _, _ -> }
 
-        gap(40f)
-        drawCompactHeader(poster, ::add)
-        gap(22f)
+        gap(44f)
+        drawHeader(poster, activeHeaderStyle, ::add)
+        gap(28f)
         poster.kicker?.takeIf { it.isNotBlank() }?.let { kicker ->
             drawKicker(kicker, ::add)
             gap(28f)
@@ -138,28 +141,100 @@ object PosterRenderer {
         )
     }
 
-    private fun drawCompactHeader(poster: Poster, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
+    private fun drawHeader(
+        poster: Poster,
+        style: PosterHeaderStyle,
+        add: (Float, (Canvas, Int) -> Unit) -> Unit,
+    ) {
+        when (style) {
+            PosterHeaderStyle.Band -> drawHeaderBand(poster, add)
+            PosterHeaderStyle.Calendar -> drawHeaderCalendar(poster, add)
+        }
+    }
+
+    /** 报头带：浅底居中品牌、短横线、星期，底行公历与农历。 */
+    private fun drawHeaderBand(poster: Poster, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
         val accent = activePalette.accent
-        val en = paint(28f, accent, medium = true, scale = false).apply { letterSpacing = 0.04f }
-        val zh = paint(36f, accent, bold = true, scale = false)
+        val brand = paint(46f, accent, bold = true, scale = false)
+        val en = paint(22f, accent, medium = true, scale = false).apply { letterSpacing = 0.08f }
+        val zh = paint(42f, accent, bold = true, scale = false)
         val solarPaint = paint(24f, ink, medium = true, scale = false)
         val lunarPaint = paint(22f, mute, scale = false)
 
         val solarText = poster.solarTop + poster.solarBottom
         val lunarText = poster.lunarTop + poster.lunarBottom
 
-        val rowGap = 10f
-        val row1H = lineHeight(en)
-        val row2H = lineHeight(zh)
-        val blockH = row1H + rowGap + row2H
+        val padTop = 28f
+        val padBottom = 22f
+        val gapAfterBrand = 14f
+        val barGap = 14f
+        val gapAfterWeek = 16f
+        val metaH = lineHeight(solarPaint)
+        val blockH = lineHeight(brand) + gapAfterBrand + 2f + barGap +
+            lineHeight(en) + 6f + lineHeight(zh) + gapAfterWeek + metaH
+        val headerH = padTop + blockH + padBottom + 8f
+        val corner = 16f
 
-        val dateGap = 4f
-        val dateTotalH = lineHeight(solarPaint) + dateGap + lineHeight(lunarPaint)
-        val baseHeaderH = maxOf(blockH, dateTotalH)
-        val headerH = baseHeaderH + 20f
+        fit(brand, poster.banner, WIDTH * 0.72f, 46f)
 
-        val brand = paint(18f, accent, bold = true, scale = false)
-        fit(brand, poster.banner, WIDTH * 0.34f, 18f)
+        add(headerH) { canvas, topInt ->
+            val top = topInt.toFloat()
+            val leftX = PAD
+            val rightX = WIDTH - PAD
+            val centerX = WIDTH / 2f
+            val bandBottom = top + padTop + blockH + padBottom
+
+            val bandRect = RectF(leftX, top, rightX, bandBottom)
+            canvas.drawRoundRect(bandRect, corner, corner, fill(activePalette.previewSurface))
+
+            var cy = top + padTop
+            drawCentered(canvas, poster.banner, centerX, cy, brand)
+            cy += lineHeight(brand) + gapAfterBrand
+
+            val barW = 168f
+            val barY = cy + 1f
+            val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accent
+                strokeWidth = 2.5f
+                strokeCap = Paint.Cap.ROUND
+            }
+            canvas.drawLine(centerX - barW / 2f, barY, centerX + barW / 2f, barY, barPaint)
+            cy += 2f + barGap
+
+            drawCentered(canvas, poster.weekdayEn, centerX, cy, en)
+            cy += lineHeight(en) + 6f
+            drawCentered(canvas, poster.weekdayZh, centerX, cy, zh)
+            cy += lineHeight(zh) + gapAfterWeek
+
+            drawTop(canvas, solarText, leftX + 20f, cy, solarPaint)
+            val lunarW = lunarPaint.measureText(lunarText)
+            drawTop(canvas, lunarText, rightX - 20f - lunarW, cy, lunarPaint)
+
+            drawHeaderRule(canvas, leftX, rightX, top + headerH - 1.5f)
+        }
+    }
+
+    /** 居中版：品牌与日期居中叠放，星期一行带渐变线，无特大日号。 */
+    private fun drawHeaderCalendar(poster: Poster, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
+        val accent = activePalette.accent
+        val brand = paint(44f, accent, bold = true, scale = false)
+        val solarPaint = paint(28f, ink, medium = true, scale = false)
+        val weekPaint = paint(26f, accent, bold = true, scale = false)
+        val lunarPaint = paint(22f, mute, scale = false)
+
+        val solarText = poster.solarTop + poster.solarBottom
+        val lunarText = poster.lunarTop + poster.lunarBottom
+        val weekLine = "${poster.weekdayEn} · ${poster.weekdayZh}"
+
+        val padV = 32f
+        val g1 = 14f
+        val g2 = 16f
+        val g3 = 10f
+        val blockH = lineHeight(brand) + g1 + lineHeight(solarPaint) + g2 +
+            lineHeight(weekPaint) + g3 + lineHeight(lunarPaint)
+        val headerH = padV + blockH + padV
+
+        fit(brand, poster.banner, WIDTH * 0.72f, 44f)
 
         add(headerH) { canvas, topInt ->
             val top = topInt.toFloat()
@@ -167,42 +242,45 @@ object PosterRenderer {
             val rightX = WIDTH - PAD
             val centerX = WIDTH / 2f
 
-            val brandTop = top + (headerH - lineHeight(brand)) / 2f
-            drawTop(canvas, poster.banner, leftX, brandTop, brand)
+            var cy = top + padV
+            drawCentered(canvas, poster.banner, centerX, cy, brand)
+            cy += lineHeight(brand) + g1
+            drawCentered(canvas, solarText, centerX, cy, solarPaint)
+            cy += lineHeight(solarPaint) + g2
 
-            val enTop = top + (row1H - lineHeight(en)) / 2f
-            drawCentered(canvas, poster.weekdayEn, centerX, enTop, en)
-
-            val row2Top = top + row1H + rowGap
-            val zhTop = row2Top + (row2H - lineHeight(zh)) / 2f
-            drawCentered(canvas, poster.weekdayZh, centerX, zhTop, zh)
-
-            // 右上：公历一行 + 农历一行，都右对齐
-            val solarW = solarPaint.measureText(solarText)
-            val lunarW = lunarPaint.measureText(lunarText)
-            val dateRightTop = top + (headerH - dateTotalH) / 2f
-            drawTop(canvas, solarText, rightX - solarW, dateRightTop, solarPaint)
-            drawTop(canvas, lunarText, rightX - lunarW, dateRightTop + lineHeight(solarPaint) + dateGap, lunarPaint)
-
-            val centerW = maxOf(en.measureText(poster.weekdayEn), zh.measureText(poster.weekdayZh))
-            val lineY = top + headerH / 2f
-            val fadeLen = 10f
-            val centerGap = 6f
+            val weekW = weekPaint.measureText(weekLine)
+            val fadeLen = 36f
+            val centerGap = 12f
+            val lineY = cy + lineHeight(weekPaint) / 2f
             drawFadeRule(
                 canvas,
-                centerX - centerW / 2f - centerGap - fadeLen,
-                centerX - centerW / 2f - centerGap,
+                centerX - weekW / 2f - centerGap - fadeLen,
+                centerX - weekW / 2f - centerGap,
                 lineY,
                 fadeInAtEnd = true,
             )
             drawFadeRule(
                 canvas,
-                centerX + centerW / 2f + centerGap,
-                centerX + centerW / 2f + centerGap + fadeLen,
+                centerX + weekW / 2f + centerGap,
+                centerX + weekW / 2f + centerGap + fadeLen,
                 lineY,
                 fadeInAtEnd = false,
             )
+            drawCentered(canvas, weekLine, centerX, cy, weekPaint)
+            cy += lineHeight(weekPaint) + g3
+            drawCentered(canvas, lunarText, centerX, cy, lunarPaint)
+
+            drawHeaderRule(canvas, leftX, rightX, top + headerH - 1.5f)
         }
+    }
+
+    private fun drawHeaderRule(canvas: Canvas, leftX: Float, rightX: Float, y: Float) {
+        val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = activePalette.line
+            strokeWidth = 1.5f
+            style = Paint.Style.STROKE
+        }
+        canvas.drawLine(leftX, y, rightX, y, rulePaint)
     }
 
     /** 约 10px 横线，一端实色、一端透明。 */
@@ -413,8 +491,8 @@ object PosterRenderer {
         val valuePaint = paint(28f, ink, medium = true)
         val nameWidth = 176f
         val colWidth = (WIDTH - PAD * 2 - nameWidth) / columns.size.coerceAtLeast(1)
-        val showDelta = rows.any { row -> row.cells.any { it.delta.isNotBlank() } }
-        val rowHeight = if (showDelta) 96f else 72f
+        val hasStackedDelta = rows.any { row -> row.cells.any { !it.inlineDelta && it.delta.isNotBlank() } }
+        val rowHeight = if (hasStackedDelta) 96f else 72f
         add(50f) { canvas, top ->
             columns.forEachIndexed { index, label ->
                 val center = PAD + nameWidth + colWidth * index + colWidth / 2f
@@ -429,16 +507,33 @@ object PosterRenderer {
                 drawTop(canvas, row.name, PAD, nameTop, namePaint)
                 row.cells.forEachIndexed { column, cell ->
                     val center = PAD + nameWidth + colWidth * column + colWidth / 2f
-                    val colored = cell.delta.isNotBlank() && cell.tone != Tone.Flat
-                    val pricePaint = when {
-                        cell.value == "—" -> paint(28f, mute, medium = true)
-                        colored -> paint(28f, toneColor(cell.tone), medium = true)
-                        else -> valuePaint
-                    }
-                    drawCentered(canvas, cell.value, center, top + 12f, pricePaint)
-                    if (cell.delta.isNotBlank()) {
-                        val deltaPaint = paint(22f, toneColor(cell.tone), medium = true)
-                        drawCentered(canvas, cell.delta, center, top + 12f + lineHeight(pricePaint) + 2f, deltaPaint)
+                    val colored = cell.tone != Tone.Flat
+                    val isInline = cell.inlineDelta && cell.delta.isNotBlank()
+                    if (isInline) {
+                        val vp = when {
+                            cell.value == "—" -> paint(28f, mute, medium = true)
+                            colored -> paint(28f, toneColor(cell.tone), medium = true)
+                            else -> valuePaint
+                        }
+                        val dp = paint(22f, toneColor(cell.tone), medium = true)
+                        val vw: Float = vp.measureText(cell.value)
+                        val dw: Float = dp.measureText(cell.delta)
+                        val gap = 4f
+                        val total: Float = vw + gap + dw
+                        val lx: Float = center - total / 2f
+                        drawTop(canvas, cell.value, lx, top + 22f, vp)
+                        drawTop(canvas, cell.delta, lx + vw + gap, top + 24f, dp)
+                    } else {
+                        val pricePaint = when {
+                            cell.value == "—" -> paint(28f, mute, medium = true)
+                            colored -> paint(28f, toneColor(cell.tone), medium = true)
+                            else -> valuePaint
+                        }
+                        drawCentered(canvas, cell.value, center, top + 12f, pricePaint)
+                        if (cell.delta.isNotBlank()) {
+                            val deltaPaint = paint(22f, toneColor(cell.tone), medium = true)
+                            drawCentered(canvas, cell.delta, center, top + 12f + lineHeight(pricePaint) + 2f, deltaPaint)
+                        }
                     }
                 }
                 if (index < rows.lastIndex) {

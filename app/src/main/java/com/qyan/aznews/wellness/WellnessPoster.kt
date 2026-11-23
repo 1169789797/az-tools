@@ -31,6 +31,7 @@ object WellnessPoster {
             weekdayEn = today.weekdayEn,
             weekdayZh = today.weekdayZh,
             motto = today.motto,
+            dayOfMonth = today.date.dayOfMonth,
             lunarTop = "农历",
             lunarBottom = today.lunar.monthDayText,
             solarTop = "${today.date.year}年",

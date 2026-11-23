@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import kotlin.math.roundToInt
@@ -19,14 +20,21 @@ object WeatherSection : InfoSection {
         val longitude: Double,
     )
 
+    private data class Forecast(
+        val currentC: Double,
+        val code: Int,
+        val maxes: DoubleArray,
+        val mins: DoubleArray,
+    )
+
     private val cities = listOf(
-        City("gz-tianhe", "广州天河", "", 23.1247, 113.3612),
-        City("gz-liwan", "广州荔湾", "", 23.1259, 113.2436),
-        City("sz-nanshan", "深圳南山", "", 22.5312, 113.9294),
-        City("zhuhai", "珠海", "其他", 22.2707, 113.5767),
-        City("zj-chikan", "湛江赤坎", "其他", 21.2735, 110.3653),
-        City("guangzhou", "广州", "其他", 23.1291, 113.2644),
-        City("shenzhen", "深圳", "其他", 22.5431, 114.0579),
+        City("guangzhou", "广州", "", 23.1291, 113.2644),
+        City("shenzhen", "深圳", "", 22.5431, 114.0579),
+        City("zhuhai", "珠海", "", 22.2707, 113.5767),
+        City("gz-tianhe", "广州天河", "区县", 23.1247, 113.3612),
+        City("gz-liwan", "广州荔湾", "区县", 23.1259, 113.2436),
+        City("sz-nanshan", "深圳南山", "区县", 22.5312, 113.9294),
+        City("zj-chikan", "湛江赤坎", "区县", 21.2735, 110.3653),
         City("beijing", "北京", "其他", 39.9042, 116.4074),
         City("shanghai", "上海", "其他", 31.2304, 121.4737),
         City("hangzhou", "杭州", "其他", 30.2741, 120.1551),
@@ -38,11 +46,12 @@ object WeatherSection : InfoSection {
 
     override val id = "weather"
     override val title = "天气"
-    override val description = "广州天河、荔湾，深圳南山。含一周冷暖与穿衣建议，1 小时内用本地缓存。"
+    override val description = "默认广东（广州、深圳）。含一周冷暖与穿衣建议，1 小时内用本地缓存。"
     override val options = cities.map {
         SectionOption(it.id, it.label, it.group, pinned = it.group.isEmpty())
     }
-    override val defaultOptionIds = setOf("gz-tianhe", "gz-liwan", "sz-nanshan")
+    /** 新装与配置迁移后的默认：广东主要城市一周预报。 */
+    override val defaultOptionIds = setOf("guangzhou", "shenzhen")
 
     override suspend fun load(selectedOptionIds: Set<String>): SectionPayload = withContext(Dispatchers.IO) {
         val chosen = cities.filter { it.id in selectedOptionIds }
@@ -59,7 +68,7 @@ object WeatherSection : InfoSection {
         }
         if (rows.isEmpty()) error("天气暂时拿不到")
         val note = if (failed.isEmpty()) {
-            "温度为即时值；其后为今日高低温、未来一周变冷/变热与穿衣建议"
+            "温度为即时值；其后为今日高低温、未来一周区间与穿衣建议"
         } else {
             "未取到：${failed.joinToString("、")}"
         }
@@ -72,36 +81,99 @@ object WeatherSection : InfoSection {
         )
     }
 
-    private fun fetch(city: City): LineRow {
+    private suspend fun fetch(city: City): LineRow {
+        val key = "weather/${city.id}.json"
+        val cached = FeedCache.readFresh(key, FeedCache.WEATHER_TTL_MS)
+        val forecast = if (cached != null) {
+            parseOpenMeteoOrWttr(cached)
+        } else {
+            val remote = fetchRemote(city)
+            FeedCache.write(key, remote.first)
+            remote.second
+        }
+        return toRow(city, forecast)
+    }
+
+    private suspend fun fetchRemote(city: City): Pair<String, Forecast> {
+        val errors = mutableListOf<String>()
+        repeat(2) { attempt ->
+            runCatching { fetchOpenMeteo(city) }
+                .onSuccess { return it }
+                .onFailure { errors += "open-meteo: ${it.message}" }
+            if (attempt == 0) delay(400)
+        }
+        runCatching { fetchWttr(city) }
+            .onSuccess { return it }
+            .onFailure { errors += "wttr: ${it.message}" }
+        val stale = FeedCache.readAny("weather/${city.id}.json")
+        if (stale != null) {
+            return stale to parseOpenMeteoOrWttr(stale)
+        }
+        error(errors.lastOrNull() ?: "天气暂时拿不到")
+    }
+
+    private fun fetchOpenMeteo(city: City): Pair<String, Forecast> {
         val url = "https://api.open-meteo.com/v1/forecast" +
             "?latitude=${city.latitude}&longitude=${city.longitude}" +
             "&current=temperature_2m" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
             "&timezone=Asia%2FShanghai&forecast_days=7"
-        val key = "weather/${city.id}.json"
-        val body = FeedCache.readFresh(key, FeedCache.WEATHER_TTL_MS)
-            ?: try {
-                Http.get(url).also { FeedCache.write(key, it) }
-            } catch (error: Exception) {
-                FeedCache.readAny(key) ?: throw error
-            }
+        val body = Http.get(url)
+        return body to parseOpenMeteo(body)
+    }
+
+    private fun fetchWttr(city: City): Pair<String, Forecast> {
+        val url = "https://wttr.in/~${city.latitude},${city.longitude}?format=j1"
+        val body = Http.get(url)
+        return body to parseWttr(body)
+    }
+
+    private fun parseOpenMeteoOrWttr(body: String): Forecast {
+        val json = JSONObject(body)
+        return when {
+            json.has("current") && json.has("daily") -> parseOpenMeteo(body)
+            json.has("current_condition") && json.has("weather") -> parseWttr(body)
+            else -> error("本地天气缓存格式无法识别")
+        }
+    }
+
+    private fun parseOpenMeteo(body: String): Forecast {
         val json = JSONObject(body)
         val current = json.getJSONObject("current").getDouble("temperature_2m")
         val daily = json.getJSONObject("daily")
         val maxArr = daily.getJSONArray("temperature_2m_max")
         val minArr = daily.getJSONArray("temperature_2m_min")
         val code = daily.getJSONArray("weather_code").getInt(0)
-        val max = maxArr.getDouble(0)
-        val min = minArr.getDouble(0)
         val maxes = DoubleArray(maxArr.length()) { maxArr.getDouble(it) }
         val mins = DoubleArray(minArr.length()) { minArr.getDouble(it) }
-        val trend = weekTemperatureTrend(maxes, mins)
-        val dress = dressAdvice((max + min) / 2.0)
+        return Forecast(current, code, maxes, mins)
+    }
+
+    private fun parseWttr(body: String): Forecast {
+        val json = JSONObject(body)
+        val current = json.getJSONArray("current_condition").getJSONObject(0)
+        val currentC = current.getString("temp_C").toDouble()
+        val weather = json.getJSONArray("weather")
+        val maxes = DoubleArray(weather.length()) { weather.getJSONObject(it).getString("maxtempC").toDouble() }
+        val mins = DoubleArray(weather.length()) { weather.getJSONObject(it).getString("mintempC").toDouble() }
+        val code = wttrToWmo(current.optString("weatherCode").toIntOrNull() ?: 113)
+        return Forecast(currentC, code, maxes, mins)
+    }
+
+    private fun toRow(city: City, forecast: Forecast): LineRow {
+        val todayMax = forecast.maxes.firstOrNull() ?: forecast.currentC
+        val todayMin = forecast.mins.firstOrNull() ?: forecast.currentC
+        val weekMax = forecast.maxes.maxOrNull() ?: todayMax
+        val weekMin = forecast.mins.minOrNull() ?: todayMin
+        val trend = weekTemperatureTrend(forecast.maxes, forecast.mins)
+        val dress = dressAdvice((todayMax + todayMin) / 2.0)
         return LineRow(
             name = city.label,
-            value = weatherText(code),
+            value = weatherText(forecast.code),
             trailing = buildString {
-                append("${current.roundToInt()}°  ${min.roundToInt()}~${max.roundToInt()}°")
+                append("${forecast.currentC.roundToInt()}°")
+                append("  今${todayMin.roundToInt()}~${todayMax.roundToInt()}°")
+                append("  一周${weekMin.roundToInt()}~${weekMax.roundToInt()}°")
                 append("  ")
                 append(trend)
                 append("  ")
@@ -133,6 +205,19 @@ object WeatherSection : InfoSection {
         meanC >= 10 -> "宜厚外套"
         meanC >= 5 -> "宜棉服"
         else -> "宜羽绒"
+    }
+
+    /** wttr.in 天气码粗映射到 WMO 风格，够海报文案用。 */
+    private fun wttrToWmo(code: Int): Int = when (code) {
+        113 -> 0
+        116 -> 2
+        119, 122 -> 3
+        143, 248, 260 -> 45
+        176, 263, 266, 293, 296 -> 61
+        299, 302, 305, 308, 356, 359 -> 65
+        200, 386, 389, 392, 395 -> 95
+        227, 230, 320, 323, 326, 329, 332, 335, 338, 368, 371 -> 71
+        else -> 2
     }
 
     private fun weatherText(code: Int): String = when (code) {

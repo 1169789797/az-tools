@@ -11,11 +11,13 @@ import com.qyan.aznews.section.StockSection
 import com.qyan.aznews.section.WeatherSection
 import com.qyan.aznews.poster.PosterDisclaimerVariant
 import com.qyan.aznews.poster.PosterFontScale
+import com.qyan.aznews.poster.PosterHeaderStyle
 
 data class Selection(
     val enabled: Set<String>,
     val options: Map<String, Set<String>>,
     val posterFontScale: PosterFontScale = PosterFontScale.Small,
+    val posterHeaderStyle: PosterHeaderStyle = PosterHeaderStyle.Band,
     val posterDisclaimerEnabled: Boolean = false,
     val posterDisclaimerVariant: PosterDisclaimerVariant = PosterDisclaimerVariant.B,
 ) {
@@ -26,6 +28,7 @@ data class Selection(
             enabled = setOf("news", "gold", "fx", "weather"),
             options = SectionRegistry.all.associate { it.id to it.defaultOptionIds },
             posterFontScale = PosterFontScale.Small,
+            posterHeaderStyle = PosterHeaderStyle.Band,
             posterDisclaimerEnabled = false,
             posterDisclaimerVariant = PosterDisclaimerVariant.B,
         )
@@ -79,6 +82,12 @@ class SelectionStore(context: Context) {
             if (savedRevision < 9 && FxSection.id !in selection.enabled) {
                 selection = selection.copy(enabled = selection.enabled + FxSection.id)
             }
+            if (savedRevision < 10) {
+                selection = selection.copy(
+                    enabled = selection.enabled + WeatherSection.id,
+                    options = selection.options + (WeatherSection.id to WeatherSection.defaultOptionIds),
+                )
+            }
             save(selection)
         }
         return selection
@@ -98,7 +107,10 @@ class SelectionStore(context: Context) {
         val disclaimerVariant = PosterDisclaimerVariant.fromOrdinal(
             prefs.getInt(KEY_DISCLAIMER_VARIANT, PosterDisclaimerVariant.B.ordinal),
         )
-        return Selection(enabled, options, fontScale, disclaimerEnabled, disclaimerVariant)
+        val headerStyle = PosterHeaderStyle.fromOrdinal(
+            prefs.getInt(KEY_HEADER_STYLE, PosterHeaderStyle.Band.ordinal),
+        )
+        return Selection(enabled, options, fontScale, headerStyle, disclaimerEnabled, disclaimerVariant)
     }
 
     fun save(selection: Selection) {
@@ -106,6 +118,7 @@ class SelectionStore(context: Context) {
             putBoolean(KEY_READY, true)
             putInt(KEY_REV, DEFAULTS_REVISION)
             putInt(KEY_FONT_SCALE, selection.posterFontScale.ordinal)
+            putInt(KEY_HEADER_STYLE, selection.posterHeaderStyle.ordinal)
             putBoolean(KEY_DISCLAIMER_ENABLED, selection.posterDisclaimerEnabled)
             putInt(KEY_DISCLAIMER_VARIANT, selection.posterDisclaimerVariant.ordinal)
             putString(KEY_ENABLED, selection.enabled.joinToString(","))
@@ -123,8 +136,9 @@ class SelectionStore(context: Context) {
         const val KEY_ENABLED = "enabled"
         const val KEY_REV = "defaults_revision"
         const val KEY_FONT_SCALE = "poster_font_scale"
+        const val KEY_HEADER_STYLE = "poster_header_style"
         const val KEY_DISCLAIMER_ENABLED = "poster_disclaimer_enabled"
         const val KEY_DISCLAIMER_VARIANT = "poster_disclaimer_variant"
-        const val DEFAULTS_REVISION = 9
+        const val DEFAULTS_REVISION = 11
     }
 }

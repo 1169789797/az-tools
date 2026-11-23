@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -55,6 +56,7 @@ import com.qyan.aznews.section.SectionOption
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qyan.aznews.poster.PosterDisclaimerVariant
 import com.qyan.aznews.poster.PosterFontScale
+import com.qyan.aznews.poster.PosterHeaderStyle
 import com.qyan.aznews.poster.PosterPalettes
 import com.qyan.aznews.poster.Today
 import com.qyan.aznews.section.InfoSection
@@ -100,7 +102,22 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
+            Text("顶区版式", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                PosterHeaderStyle.entries.forEach { style ->
+                    val on = state.selection.posterHeaderStyle == style
+                    CompactFilterChip(
+                        selected = on,
+                        onClick = { vm.setPosterHeaderStyle(style) },
+                        label = style.label,
+                        accent = accent,
+                        chipOn = chipOn,
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
             Surface(
                 color = palette.previewSurfaceCompose,
                 shape = AzCardShape,
@@ -108,59 +125,16 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
                     .fillMaxWidth()
                     .border(1.dp, palette.previewBorderCompose, AzCardShape),
             ) {
-                Box(
-                    Modifier
+                PosterHeaderPreview(
+                    style = state.selection.posterHeaderStyle,
+                    today = today,
+                    accent = accent,
+                    lineColor = palette.lineCompose,
+                    chipOn = chipOn,
+                    modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .height(52.dp),
-                ) {
-                    Text(
-                        "阿Z早报",
-                        color = accent,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 26.sp,
-                        modifier = Modifier.align(Alignment.CenterStart),
-                    )
-                    Column(
-                        Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            HeaderFadeRule(fadeInAtEnd = true, lineColor = palette.lineCompose)
-                            Text(
-                                today.weekdayEn,
-                                color = accent,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 6.dp),
-                            )
-                            HeaderFadeRule(fadeInAtEnd = false, lineColor = palette.lineCompose)
-                        }
-                        Text(
-                            today.weekdayZh,
-                            color = accent,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Column(
-                        Modifier.align(Alignment.CenterEnd),
-                        horizontalAlignment = Alignment.End,
-                    ) {
-                        Text(
-                            "${today.date.year}年${today.date.monthValue}月${today.date.dayOfMonth}日",
-                            color = Ink,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Text(
-                            "农历${today.lunar.monthDayText}",
-                            color = Mute,
-                            fontSize = 12.sp,
-                        )
-                    }
-                }
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                )
             }
             Spacer(Modifier.height(30.dp))
             Text("板块", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -208,25 +182,15 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text("正文字号", color = Mute, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         PosterFontScale.entries.forEach { scale ->
                             val on = state.selection.posterFontScale == scale
-                            FilterChip(
+                            CompactFilterChip(
                                 selected = on,
                                 onClick = { vm.setPosterFontScale(scale) },
-                                label = { Text(scale.label) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = chipOn,
-                                    selectedLabelColor = accent,
-                                    containerColor = Color.White,
-                                    labelColor = Ink,
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = on,
-                                    borderColor = Line,
-                                    selectedBorderColor = accent,
-                                ),
+                                label = scale.label,
+                                accent = accent,
+                                chipOn = chipOn,
                             )
                         }
                     }
@@ -244,39 +208,25 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
                             Spacer(Modifier.height(2.dp))
                             Text("生成图最下方附加免责与说明，默认关闭。", color = Mute, fontSize = 12.sp, lineHeight = 18.sp)
                         }
-                        Switch(
+                        CompactSwitch(
                             checked = state.selection.posterDisclaimerEnabled,
                             onCheckedChange = { vm.setPosterDisclaimerEnabled(it) },
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = accent,
-                                checkedThumbColor = Color.White,
-                                checkedBorderColor = accent,
-                            ),
+                            accent = accent,
                         )
                     }
                     if (state.selection.posterDisclaimerEnabled) {
                         Spacer(Modifier.height(8.dp))
                         Text("声明文案", color = Mute, fontSize = 12.sp)
                         Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             PosterDisclaimerVariant.entries.forEach { variant ->
                                 val on = state.selection.posterDisclaimerVariant == variant
-                                FilterChip(
+                                CompactFilterChip(
                                     selected = on,
                                     onClick = { vm.setPosterDisclaimerVariant(variant) },
-                                    label = { Text("版本 ${variant.label}") },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = chipOn,
-                                        selectedLabelColor = accent,
-                                        containerColor = Color.White,
-                                        labelColor = Ink,
-                                    ),
-                                    border = FilterChipDefaults.filterChipBorder(
-                                        enabled = true,
-                                        selected = on,
-                                        borderColor = Line,
-                                        selectedBorderColor = accent,
-                                    ),
+                                    label = "版本 ${variant.label}",
+                                    accent = accent,
+                                    chipOn = chipOn,
                                 )
                             }
                         }
@@ -290,24 +240,24 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
             Spacer(Modifier.height(12.dp))
         }
         Surface(color = Paper, shadowElevation = 8.dp) {
-            Column(Modifier.navigationBarsPadding().padding(16.dp)) {
+            Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Button(
                     onClick = { vm.generate() },
                     enabled = !state.generating && !state.refreshingNews,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = AzButtonShape,
                     colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
                 ) {
                     if (state.generating) {
                         CircularProgressIndicator(
-                            modifier = Modifier.height(18.dp).width(18.dp),
+                            modifier = Modifier.height(16.dp).width(16.dp),
                             color = Color.White,
                             strokeWidth = 2.dp,
                         )
-                        Spacer(Modifier.width(10.dp))
-                        Text("正在获取资讯", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Text("正在获取资讯", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     } else {
-                        Text("生成今日图片", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("生成今日图片", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -357,14 +307,10 @@ private fun SectionCard(
                         lineHeight = 18.sp,
                     )
                 }
-                Switch(
+                CompactSwitch(
                     checked = enabled,
                     onCheckedChange = { onToggle() },
-                    colors = SwitchDefaults.colors(
-                        checkedTrackColor = accent,
-                        checkedThumbColor = Color.White,
-                        checkedBorderColor = accent,
-                    ),
+                    accent = accent,
                 )
             }
             if (newsSummary != null) {
@@ -473,34 +419,176 @@ private fun OptionChips(
 ) {
     FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         options.forEach { option ->
-            val on = option.id in selected
-            FilterChip(
-                selected = on,
+            CompactFilterChip(
+                selected = option.id in selected,
                 onClick = { onToggleOption(option.id) },
-                label = { Text(option.label) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = chipOn,
-                    selectedLabelColor = accent,
-                    containerColor = Color.White,
-                    labelColor = Ink,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = on,
-                    borderColor = Line,
-                    selectedBorderColor = accent,
-                ),
+                label = option.label,
+                accent = accent,
+                chipOn = chipOn,
             )
         }
     }
 }
 
 @Composable
-private fun HeaderFadeRule(fadeInAtEnd: Boolean, lineColor: Color) {
+private fun CompactSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    accent: Color,
+) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = Modifier.scale(0.82f),
+        colors = SwitchDefaults.colors(
+            checkedTrackColor = accent,
+            checkedThumbColor = Color.White,
+            checkedBorderColor = accent,
+        ),
+    )
+}
+
+@Composable
+private fun CompactFilterChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String,
+    accent: Color,
+    chipOn: Color,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier.height(28.dp),
+        label = { Text(label, fontSize = 12.sp, lineHeight = 14.sp) },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = chipOn,
+            selectedLabelColor = accent,
+            containerColor = Color.White,
+            labelColor = Ink,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = Line,
+            selectedBorderColor = accent,
+        ),
+    )
+}
+
+@Composable
+private fun PosterHeaderPreview(
+    style: PosterHeaderStyle,
+    today: Today.Snapshot,
+    accent: Color,
+    lineColor: Color,
+    chipOn: Color,
+    modifier: Modifier = Modifier,
+) {
+    val solar = "${today.date.year}年${today.date.monthValue}月${today.date.dayOfMonth}日"
+    val lunar = "农历${today.lunar.monthDayText}"
+    when (style) {
+        PosterHeaderStyle.Band -> {
+            Column(
+                modifier
+                    .background(chipOn, AzCardShape)
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    "阿Z早报",
+                    color = accent,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 26.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    Modifier
+                        .width(120.dp)
+                        .height(2.dp)
+                        .background(accent),
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    today.weekdayEn,
+                    color = accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 1.2.sp,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    today.weekdayZh,
+                    color = accent,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(solar, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.weight(1f))
+                    Text(lunar, color = Mute, fontSize = 12.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(lineColor),
+                )
+            }
+        }
+
+        PosterHeaderStyle.Calendar -> {
+            Column(
+                modifier.padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    "阿Z早报",
+                    color = accent,
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(solar, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HeaderFadeRule(fadeInAtEnd = true, lineColor = lineColor, widthDp = 28.dp)
+                    Text(
+                        text = "${today.weekdayEn} · ${today.weekdayZh}",
+                        color = accent,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                    )
+                    HeaderFadeRule(fadeInAtEnd = false, lineColor = lineColor, widthDp = 28.dp)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(lunar, color = Mute, fontSize = 12.sp)
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(lineColor),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderFadeRule(
+    fadeInAtEnd: Boolean,
+    lineColor: Color,
+    widthDp: androidx.compose.ui.unit.Dp = 10.dp,
+) {
     val colors = if (fadeInAtEnd) {
         listOf(Color.Transparent, lineColor)
     } else {
@@ -508,7 +596,7 @@ private fun HeaderFadeRule(fadeInAtEnd: Boolean, lineColor: Color) {
     }
     Box(
         Modifier
-            .width(10.dp)
+            .width(widthDp)
             .height(1.dp)
             .background(Brush.horizontalGradient(colors)),
     )

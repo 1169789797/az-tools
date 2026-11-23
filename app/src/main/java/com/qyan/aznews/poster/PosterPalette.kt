@@ -207,6 +207,7 @@ object PosterPalettes {
             weekdayEn = snap.weekdayEn,
             weekdayZh = snap.weekdayZh,
             motto = snap.motto,
+            dayOfMonth = snap.date.dayOfMonth,
             lunarTop = "农历",
             lunarBottom = snap.lunar.monthDayText,
             solarTop = "${snap.date.year}年",

@@ -96,14 +96,15 @@ object OilSection : InfoSection {
         }
         val deltaText = when {
             delta.isNaN() -> ""
-            tone == Tone.Flat -> "持平"
-            else -> String.format(Locale.US, "%+.2f", delta)
+            tone == Tone.Flat -> "（持平）"
+            else -> "（${String.format(Locale.US, "%+.2f", delta)}）"
         }
         return Cell(
             label = label,
             value = String.format(Locale.US, "%.2f", price),
             delta = deltaText,
             tone = tone,
+            inlineDelta = true,
         )
     }
 }

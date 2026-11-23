@@ -12,6 +12,7 @@ import com.qyan.aznews.poster.PosterAssets
 import com.qyan.aznews.poster.PosterComposer
 import com.qyan.aznews.poster.PosterDisclaimerVariant
 import com.qyan.aznews.poster.PosterFontScale
+import com.qyan.aznews.poster.PosterHeaderStyle
 import com.qyan.aznews.poster.PosterPalette
 import com.qyan.aznews.poster.PosterPalettes
 import com.qyan.aznews.poster.PosterRenderer
@@ -105,6 +106,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setPosterFontScale(scale: PosterFontScale) = updateSelection { current ->
         current.copy(posterFontScale = scale)
+    }
+
+    fun setPosterHeaderStyle(style: PosterHeaderStyle) = updateSelection { current ->
+        current.copy(posterHeaderStyle = style)
     }
 
     fun setPosterDisclaimerEnabled(enabled: Boolean) = updateSelection { current ->
@@ -233,12 +238,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun openPalettePreview() {
         if (_state.value.palettePreview != null) return
         _state.update { it.copy(palettePreview = PalettePreviewState(loading = true)) }
+        val headerStyle = _state.value.selection.posterHeaderStyle
         viewModelScope.launch {
             val items = withContext(Dispatchers.IO) {
                 DayOfWeek.entries.map { day ->
                     val palette = PosterPalettes.forDayOfWeek(day)
                     val poster = PosterPalettes.demoPoster(day)
-                    val bitmap = PosterRenderer.render(poster, palette = palette)
+                    val bitmap = PosterRenderer.render(poster, palette = palette, headerStyle = headerStyle)
                     PalettePreviewItem(palette, palette.weekdayZh, bitmap)
                 }
             }
@@ -323,6 +329,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                     fontScale,
                     toolIcon,
                     PosterPalettes.forToday(),
+                    selection.posterHeaderStyle,
                 )
             }
             bitmap.onSuccess { image ->
