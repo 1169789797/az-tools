@@ -13,14 +13,24 @@ object FeedCache {
     const val STOCK_TTL_MS = 3 * 60 * 1000L
     const val GOLD_TTL_MS = 60 * 60 * 1000L
     const val FX_TTL_MS = 60 * 60 * 1000L
+    const val CRYPTO_TTL_MS = 5 * 60 * 1000L
     const val NEWS_RETRY_MS = 30 * 60 * 1000L
     private const val NEWS_KEEP_DAYS = 90L
 
     private lateinit var root: File
+    private lateinit var appContext: Context
 
     fun init(context: Context) {
-        if (::root.isInitialized) return
-        root = File(context.applicationContext.filesDir, "feed").apply { mkdirs() }
+        val app = context.applicationContext
+        if (!::root.isInitialized) {
+            root = File(app.filesDir, "feed").apply { mkdirs() }
+        }
+        appContext = app
+    }
+
+    fun requireAppContext(): Context {
+        check(::appContext.isInitialized) { "FeedCache.init 尚未调用" }
+        return appContext
     }
 
     fun readFresh(path: String, maxAgeMillis: Long): String? {

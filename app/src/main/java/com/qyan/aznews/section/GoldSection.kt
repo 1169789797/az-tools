@@ -36,6 +36,7 @@ object GoldSection : InfoSection {
         if (series.isEmpty()) error("金价暂时拿不到")
         val (columns, rows) = table(series)
         val note = buildString {
+            columns.lastOrNull()?.let { append("截至 ").append(it).append("  ·  ") }
             append("纯金为上金所 Au99.99，元/克。品牌为足金饰品指导价，近 5 日，门店以现场标价为准")
             if (missing.isNotEmpty()) append("  ·  未取到：").append(missing.joinToString("、"))
         }

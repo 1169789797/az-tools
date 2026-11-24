@@ -18,8 +18,7 @@ import com.qyan.aznews.section.LineRow
 import com.qyan.aznews.section.Tone
 
 /**
- * 把一张海报画成位图。版式靠近「每日 60 秒」那种红字长图：
- * 顶区：上行英文星期与公历，下行中文星期、左右横线夹标题、农历，下面是正文和今日一句。
+ * 把一张海报画成位图。顶区两种版式见 [PosterHeaderStyle]；正文与今日一句在顶区下方。
  */
 object PosterRenderer {
     private const val WIDTH = 980
@@ -152,126 +151,97 @@ object PosterRenderer {
         }
     }
 
-    /** 报头带：浅底居中品牌、短横线、星期，底行公历与农历。 */
+    private val headerSideStackGap = 10f
+
+    /** 报刊条：左星期两行，中品牌+渐变线，右公历/农历两行（与左侧同高同间距）。 */
     private fun drawHeaderBand(poster: Poster, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
+        drawHeaderThreeColumn(poster, add, weekZhFirst = true)
+    }
+
+    /** 三栏报头：与报刊条同结构，仅左侧英文在上。 */
+    private fun drawHeaderCalendar(poster: Poster, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
+        drawHeaderThreeColumn(poster, add, weekZhFirst = false)
+    }
+
+    private fun drawHeaderThreeColumn(
+        poster: Poster,
+        add: (Float, (Canvas, Int) -> Unit) -> Unit,
+        weekZhFirst: Boolean,
+    ) {
         val accent = activePalette.accent
-        val brand = paint(46f, accent, bold = true, scale = false)
-        val en = paint(22f, accent, medium = true, scale = false).apply { letterSpacing = 0.08f }
-        val zh = paint(42f, accent, bold = true, scale = false)
-        val solarPaint = paint(24f, ink, medium = true, scale = false)
+        val brand = paint(40f, accent, bold = true, scale = false)
+        val en = paint(20f, mute, medium = true, scale = false).apply { letterSpacing = 0.1f }
+        val zh = paint(28f, ink, bold = true, scale = false)
+        val solarPaint = paint(26f, ink, medium = true, scale = false)
         val lunarPaint = paint(22f, mute, scale = false)
 
         val solarText = poster.solarTop + poster.solarBottom
         val lunarText = poster.lunarTop + poster.lunarBottom
+        val stackGap = headerSideStackGap
+        val sideStackH = lineHeight(en) + stackGap + lineHeight(zh)
+        val row1H = maxOf(sideStackH, lineHeight(brand))
+        val padV = 28f
+        val headerH = padV + row1H + padV
 
-        val padTop = 28f
-        val padBottom = 22f
-        val gapAfterBrand = 14f
-        val barGap = 14f
-        val gapAfterWeek = 16f
-        val metaH = lineHeight(solarPaint)
-        val blockH = lineHeight(brand) + gapAfterBrand + 2f + barGap +
-            lineHeight(en) + 6f + lineHeight(zh) + gapAfterWeek + metaH
-        val headerH = padTop + blockH + padBottom + 8f
-        val corner = 16f
-
-        fit(brand, poster.banner, WIDTH * 0.72f, 46f)
+        fit(brand, poster.banner, 340f, 40f)
 
         add(headerH) { canvas, topInt ->
             val top = topInt.toFloat()
             val leftX = PAD
             val rightX = WIDTH - PAD
             val centerX = WIDTH / 2f
-            val bandBottom = top + padTop + blockH + padBottom
+            val row1Top = top + padV
+            val lineY = row1Top + row1H / 2f
+            val sideTop = row1Top + (row1H - sideStackH) / 2f
 
-            val bandRect = RectF(leftX, top, rightX, bandBottom)
-            canvas.drawRoundRect(bandRect, corner, corner, fill(activePalette.previewSurface))
-
-            var cy = top + padTop
-            drawCentered(canvas, poster.banner, centerX, cy, brand)
-            cy += lineHeight(brand) + gapAfterBrand
-
-            val barW = 168f
-            val barY = cy + 1f
-            val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = accent
-                strokeWidth = 2.5f
-                strokeCap = Paint.Cap.ROUND
+            val weekTopLine = sideTop
+            val weekBottomLine = sideTop + lineHeight(en) + stackGap
+            if (weekZhFirst) {
+                drawTop(canvas, poster.weekdayZh, leftX, weekTopLine, zh)
+                drawTop(canvas, poster.weekdayEn, leftX, weekBottomLine, en)
+            } else {
+                drawTop(canvas, poster.weekdayEn, leftX, weekTopLine, en)
+                drawTop(canvas, poster.weekdayZh, leftX, weekBottomLine, zh)
             }
-            canvas.drawLine(centerX - barW / 2f, barY, centerX + barW / 2f, barY, barPaint)
-            cy += 2f + barGap
 
-            drawCentered(canvas, poster.weekdayEn, centerX, cy, en)
-            cy += lineHeight(en) + 6f
-            drawCentered(canvas, poster.weekdayZh, centerX, cy, zh)
-            cy += lineHeight(zh) + gapAfterWeek
+            val brandTop = row1Top + (row1H - lineHeight(brand)) / 2f
+            drawBrandWithFadeRules(canvas, centerX, brandTop, poster.banner, brand, lineY)
 
-            drawTop(canvas, solarText, leftX + 20f, cy, solarPaint)
+            val solarW = solarPaint.measureText(solarText)
+            drawTop(canvas, solarText, rightX - solarW, weekTopLine, solarPaint)
             val lunarW = lunarPaint.measureText(lunarText)
-            drawTop(canvas, lunarText, rightX - 20f - lunarW, cy, lunarPaint)
+            drawTop(canvas, lunarText, rightX - lunarW, weekBottomLine, lunarPaint)
 
             drawHeaderRule(canvas, leftX, rightX, top + headerH - 1.5f)
         }
     }
 
-    /** 居中版：品牌与日期居中叠放，星期一行带渐变线，无特大日号。 */
-    private fun drawHeaderCalendar(poster: Poster, add: (Float, (Canvas, Int) -> Unit) -> Unit) {
-        val accent = activePalette.accent
-        val brand = paint(44f, accent, bold = true, scale = false)
-        val solarPaint = paint(28f, ink, medium = true, scale = false)
-        val weekPaint = paint(26f, accent, bold = true, scale = false)
-        val lunarPaint = paint(22f, mute, scale = false)
-
-        val solarText = poster.solarTop + poster.solarBottom
-        val lunarText = poster.lunarTop + poster.lunarBottom
-        val weekLine = "${poster.weekdayEn} · ${poster.weekdayZh}"
-
-        val padV = 32f
-        val g1 = 14f
-        val g2 = 16f
-        val g3 = 10f
-        val blockH = lineHeight(brand) + g1 + lineHeight(solarPaint) + g2 +
-            lineHeight(weekPaint) + g3 + lineHeight(lunarPaint)
-        val headerH = padV + blockH + padV
-
-        fit(brand, poster.banner, WIDTH * 0.72f, 44f)
-
-        add(headerH) { canvas, topInt ->
-            val top = topInt.toFloat()
-            val leftX = PAD
-            val rightX = WIDTH - PAD
-            val centerX = WIDTH / 2f
-
-            var cy = top + padV
-            drawCentered(canvas, poster.banner, centerX, cy, brand)
-            cy += lineHeight(brand) + g1
-            drawCentered(canvas, solarText, centerX, cy, solarPaint)
-            cy += lineHeight(solarPaint) + g2
-
-            val weekW = weekPaint.measureText(weekLine)
-            val fadeLen = 36f
-            val centerGap = 12f
-            val lineY = cy + lineHeight(weekPaint) / 2f
-            drawFadeRule(
-                canvas,
-                centerX - weekW / 2f - centerGap - fadeLen,
-                centerX - weekW / 2f - centerGap,
-                lineY,
-                fadeInAtEnd = true,
-            )
-            drawFadeRule(
-                canvas,
-                centerX + weekW / 2f + centerGap,
-                centerX + weekW / 2f + centerGap + fadeLen,
-                lineY,
-                fadeInAtEnd = false,
-            )
-            drawCentered(canvas, weekLine, centerX, cy, weekPaint)
-            cy += lineHeight(weekPaint) + g3
-            drawCentered(canvas, lunarText, centerX, cy, lunarPaint)
-
-            drawHeaderRule(canvas, leftX, rightX, top + headerH - 1.5f)
-        }
+    private fun drawBrandWithFadeRules(
+        canvas: Canvas,
+        centerX: Float,
+        brandTop: Float,
+        banner: String,
+        brand: TextPaint,
+        lineY: Float,
+        fadeLen: Float = 96f,
+        centerGap: Float = 14f,
+    ) {
+        val brandW = brand.measureText(banner)
+        drawFadeRule(
+            canvas,
+            centerX - brandW / 2f - centerGap - fadeLen,
+            centerX - brandW / 2f - centerGap,
+            lineY,
+            fadeInAtEnd = true,
+        )
+        drawFadeRule(
+            canvas,
+            centerX + brandW / 2f + centerGap,
+            centerX + brandW / 2f + centerGap + fadeLen,
+            lineY,
+            fadeInAtEnd = false,
+        )
+        drawCentered(canvas, banner, centerX, brandTop, brand)
     }
 
     private fun drawHeaderRule(canvas: Canvas, leftX: Float, rightX: Float, y: Float) {

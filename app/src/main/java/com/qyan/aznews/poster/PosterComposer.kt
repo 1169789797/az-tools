@@ -59,9 +59,10 @@ object PosterComposer {
         payloads: List<SectionPayload>,
         disclaimer: String? = null,
         today: Today.Snapshot = Today.snapshot(),
+        bannerCustom: String = "",
     ): Poster {
         val showHeading = payloads.size > 1
-        val banner = if (payloads.size == 1) payloads.first().banner else "阿Z早报"
+        val banner = PosterDefaults.resolveBanner(bannerCustom)
         val blocks = payloads.map { payload ->
             val heading = if (showHeading) payload.heading else null
             when (payload.kind) {

@@ -10,6 +10,7 @@ import com.qyan.aznews.data.Selection
 import com.qyan.aznews.data.SelectionStore
 import com.qyan.aznews.poster.PosterAssets
 import com.qyan.aznews.poster.PosterComposer
+import com.qyan.aznews.poster.PosterDefaults
 import com.qyan.aznews.poster.PosterDisclaimerVariant
 import com.qyan.aznews.poster.PosterFontScale
 import com.qyan.aznews.poster.PosterHeaderStyle
@@ -110,6 +111,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setPosterHeaderStyle(style: PosterHeaderStyle) = updateSelection { current ->
         current.copy(posterHeaderStyle = style)
+    }
+
+    fun setPosterBanner(value: String) = updateSelection { current ->
+        current.copy(posterBanner = value.take(PosterDefaults.MAX_BANNER_LENGTH))
     }
 
     fun setPosterDisclaimerEnabled(enabled: Boolean) = updateSelection { current ->
@@ -239,11 +244,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.palettePreview != null) return
         _state.update { it.copy(palettePreview = PalettePreviewState(loading = true)) }
         val headerStyle = _state.value.selection.posterHeaderStyle
+        val banner = PosterDefaults.resolveBanner(_state.value.selection.posterBanner)
         viewModelScope.launch {
             val items = withContext(Dispatchers.IO) {
                 DayOfWeek.entries.map { day ->
                     val palette = PosterPalettes.forDayOfWeek(day)
-                    val poster = PosterPalettes.demoPoster(day)
+                    val poster = PosterPalettes.demoPoster(day).copy(banner = banner)
                     val bitmap = PosterRenderer.render(poster, palette = palette, headerStyle = headerStyle)
                     PalettePreviewItem(palette, palette.weekdayZh, bitmap)
                 }
@@ -322,7 +328,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 null
             }
             val bitmap = runCatching {
-                val poster = PosterComposer.compose(ok.map { it.second }, disclaimer = disclaimer)
+                val poster = PosterComposer.compose(
+                    ok.map { it.second },
+                    disclaimer = disclaimer,
+                    bannerCustom = selection.posterBanner,
+                )
                 val toolIcon = PosterAssets.loadToolIcon(getApplication())
                 PosterRenderer.render(
                     poster,

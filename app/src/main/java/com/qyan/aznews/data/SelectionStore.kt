@@ -20,6 +20,8 @@ data class Selection(
     val posterHeaderStyle: PosterHeaderStyle = PosterHeaderStyle.Band,
     val posterDisclaimerEnabled: Boolean = false,
     val posterDisclaimerVariant: PosterDisclaimerVariant = PosterDisclaimerVariant.B,
+    /** 顶区标题；空白时生成图用 [com.qyan.aznews.poster.PosterDefaults.BANNER]。 */
+    val posterBanner: String = "",
 ) {
     fun optionsOf(section: InfoSection): Set<String> = options[section.id] ?: section.defaultOptionIds
 
@@ -31,6 +33,7 @@ data class Selection(
             posterHeaderStyle = PosterHeaderStyle.Band,
             posterDisclaimerEnabled = false,
             posterDisclaimerVariant = PosterDisclaimerVariant.B,
+            posterBanner = "",
         )
     }
 }
@@ -110,7 +113,16 @@ class SelectionStore(context: Context) {
         val headerStyle = PosterHeaderStyle.fromOrdinal(
             prefs.getInt(KEY_HEADER_STYLE, PosterHeaderStyle.Band.ordinal),
         )
-        return Selection(enabled, options, fontScale, headerStyle, disclaimerEnabled, disclaimerVariant)
+        val posterBanner = prefs.getString(KEY_POSTER_BANNER, "").orEmpty()
+        return Selection(
+            enabled,
+            options,
+            fontScale,
+            headerStyle,
+            disclaimerEnabled,
+            disclaimerVariant,
+            posterBanner,
+        )
     }
 
     fun save(selection: Selection) {
@@ -121,6 +133,7 @@ class SelectionStore(context: Context) {
             putInt(KEY_HEADER_STYLE, selection.posterHeaderStyle.ordinal)
             putBoolean(KEY_DISCLAIMER_ENABLED, selection.posterDisclaimerEnabled)
             putInt(KEY_DISCLAIMER_VARIANT, selection.posterDisclaimerVariant.ordinal)
+            putString(KEY_POSTER_BANNER, selection.posterBanner)
             putString(KEY_ENABLED, selection.enabled.joinToString(","))
             SectionRegistry.all.forEach { section ->
                 putString(optionKey(section.id), selection.optionsOf(section).joinToString(","))
@@ -139,6 +152,7 @@ class SelectionStore(context: Context) {
         const val KEY_HEADER_STYLE = "poster_header_style"
         const val KEY_DISCLAIMER_ENABLED = "poster_disclaimer_enabled"
         const val KEY_DISCLAIMER_VARIANT = "poster_disclaimer_variant"
+        const val KEY_POSTER_BANNER = "poster_banner"
         const val DEFAULTS_REVISION = 11
     }
 }

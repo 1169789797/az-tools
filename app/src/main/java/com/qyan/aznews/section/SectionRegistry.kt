@@ -11,8 +11,15 @@ object SectionRegistry {
         NewsSection,
         GoldSection,
         FxSection,
+        FxMacroSection,
+        GlobalIndexSection,
+        CryptoSection,
         OilSection,
         StockSection,
+        FuturesSection,
+        BondSection,
         WeatherSection,
+        AqiSection,
+        HolidaySection,
     )
 }

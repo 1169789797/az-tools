@@ -41,16 +41,25 @@ object FxSection : InfoSection {
                 trailing = "",
             ),
         )
+        val note = buildString {
+            if (data.date.isNotBlank()) {
+                append(data.date.replace('-', '.'))
+                append(" 参考汇率，均为约数")
+            } else {
+                append("参考汇率，均为约数")
+            }
+        }
         SectionPayload(
             banner = "汇率",
             heading = "汇率",
             kind = PayloadKind.Lines,
             lines = lines,
-            note = null,
+            note = note,
         )
     }
 
     private data class Rates(
+        val date: String,
         val usdCny: Double,
         val jpyPerCny: Double,
         val hkdPerCny: Double,
@@ -167,6 +176,7 @@ object FxSection : InfoSection {
         val hkd = readPerCny(json, "hkdPerCny", "hkdFor100Cny")
         val twd = readPerCny(json, "twdPerCny", "twdFor100Cny")
         return Rates(
+            date = json.optString("date").orEmpty(),
             usdCny = usdCny,
             jpyPerCny = jpy,
             hkdPerCny = hkd,

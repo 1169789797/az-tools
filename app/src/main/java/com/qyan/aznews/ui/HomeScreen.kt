@@ -32,6 +32,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.qyan.aznews.R
 import com.qyan.aznews.section.SectionOption
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.qyan.aznews.poster.PosterDefaults
 import com.qyan.aznews.poster.PosterDisclaimerVariant
 import com.qyan.aznews.poster.PosterFontScale
 import com.qyan.aznews.poster.PosterHeaderStyle
@@ -76,6 +78,7 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
     val palette = remember { PosterPalettes.forToday() }
     val accent = palette.accentCompose
     val chipOn = palette.chipOnCompose
+    val headerBanner = PosterDefaults.resolveBanner(state.selection.posterBanner)
     BackHandler(onBack = onBack)
     Column(modifier.fillMaxSize().statusBarsPadding()) {
         Column(
@@ -118,6 +121,19 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
                 }
             }
             Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = state.selection.posterBanner,
+                onValueChange = vm::setPosterBanner,
+                label = { Text("顶区标题") },
+                placeholder = { Text("不填则用「${PosterDefaults.BANNER}」") },
+                supportingText = {
+                    Text("最多 ${PosterDefaults.MAX_BANNER_LENGTH} 字，生成图顶区居中并带左右渐变线。", color = Mute)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = AzCardShape,
+                singleLine = true,
+            )
+            Spacer(Modifier.height(10.dp))
             Surface(
                 color = palette.previewSurfaceCompose,
                 shape = AzCardShape,
@@ -127,10 +143,10 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
             ) {
                 PosterHeaderPreview(
                     style = state.selection.posterHeaderStyle,
+                    banner = headerBanner,
                     today = today,
                     accent = accent,
                     lineColor = palette.lineCompose,
-                    chipOn = chipOn,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -483,57 +499,26 @@ private fun CompactFilterChip(
 @Composable
 private fun PosterHeaderPreview(
     style: PosterHeaderStyle,
+    banner: String,
     today: Today.Snapshot,
     accent: Color,
     lineColor: Color,
-    chipOn: Color,
     modifier: Modifier = Modifier,
 ) {
     val solar = "${today.date.year}年${today.date.monthValue}月${today.date.dayOfMonth}日"
     val lunar = "农历${today.lunar.monthDayText}"
     when (style) {
         PosterHeaderStyle.Band -> {
-            Column(
-                modifier
-                    .background(chipOn, AzCardShape)
-                    .padding(horizontal = 12.dp, vertical = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    "阿Z早报",
-                    color = accent,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 26.sp,
+            Column(modifier.padding(vertical = 4.dp)) {
+                PosterHeaderMainRow(
+                    banner = banner,
+                    today = today,
+                    solar = solar,
+                    lunar = lunar,
+                    accent = accent,
+                    lineColor = lineColor,
+                    weekZhFirst = true,
                 )
-                Spacer(Modifier.height(10.dp))
-                Box(
-                    Modifier
-                        .width(120.dp)
-                        .height(2.dp)
-                        .background(accent),
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    today.weekdayEn,
-                    color = accent,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 1.2.sp,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    today.weekdayZh,
-                    color = accent,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(solar, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.weight(1f))
-                    Text(lunar, color = Mute, fontSize = 12.sp)
-                }
                 Spacer(Modifier.height(10.dp))
                 Box(
                     Modifier
@@ -545,33 +530,17 @@ private fun PosterHeaderPreview(
         }
 
         PosterHeaderStyle.Calendar -> {
-            Column(
-                modifier.padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    "阿Z早报",
-                    color = accent,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.Bold,
+            Column(modifier.padding(vertical = 4.dp)) {
+                PosterHeaderMainRow(
+                    banner = banner,
+                    today = today,
+                    solar = solar,
+                    lunar = lunar,
+                    accent = accent,
+                    lineColor = lineColor,
+                    weekZhFirst = false,
                 )
-                Spacer(Modifier.height(12.dp))
-                Text(solar, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    HeaderFadeRule(fadeInAtEnd = true, lineColor = lineColor, widthDp = 28.dp)
-                    Text(
-                        text = "${today.weekdayEn} · ${today.weekdayZh}",
-                        color = accent,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                    )
-                    HeaderFadeRule(fadeInAtEnd = false, lineColor = lineColor, widthDp = 28.dp)
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(lunar, color = Mute, fontSize = 12.sp)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -579,6 +548,70 @@ private fun PosterHeaderPreview(
                         .background(lineColor),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun PosterHeaderMainRow(
+    banner: String,
+    today: Today.Snapshot,
+    solar: String,
+    lunar: String,
+    accent: Color,
+    lineColor: Color,
+    weekZhFirst: Boolean,
+) {
+    val sideStackGap = 6.dp
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            if (weekZhFirst) {
+                Text(today.weekdayZh, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(sideStackGap))
+                Text(
+                    today.weekdayEn,
+                    color = Mute,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 1.sp,
+                )
+            } else {
+                Text(
+                    today.weekdayEn,
+                    color = Mute,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 1.sp,
+                )
+                Spacer(Modifier.height(sideStackGap))
+                Text(today.weekdayZh, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Row(
+            Modifier.weight(1.4f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            HeaderFadeRule(fadeInAtEnd = true, lineColor = lineColor, widthDp = 28.dp)
+            Text(
+                banner,
+                color = accent,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            HeaderFadeRule(fadeInAtEnd = false, lineColor = lineColor, widthDp = 28.dp)
+        }
+        Column(
+            Modifier.weight(1f),
+            horizontalAlignment = Alignment.End,
+        ) {
+            Text(solar, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(sideStackGap))
+            Text(lunar, color = Mute, fontSize = 11.sp)
         }
     }
 }
