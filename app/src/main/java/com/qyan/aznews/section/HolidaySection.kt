@@ -7,7 +7,7 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-/** 法定节假日与调休上班提示（内置国务院日程 2025～2026）。 */
+/** 法定节假日与调休上班提示（内置国务院日程 2025～2027）。 */
 object HolidaySection : InfoSection {
     override val id = "holiday"
     override val title = "节假日"
