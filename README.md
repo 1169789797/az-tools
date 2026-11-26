@@ -1,6 +1,6 @@
 # 阿Z工具
 
-手机上的名字是「阿Z工具」。现在开放五个功能：每日要闻、每日养生、图片混淆、共产主义, 共同富裕、肉鸽攻略。「聊天模拟」代码仍在，工具箱入口暂时隐藏（见 `Tools.kt`）。以后加功能时，在 `app/src/main/java/com/qyan/aznews/toolbox/Tools.kt` 里加一条，再在 `MainActivity` 里接上打开方式。工具箱底部「关于我们」可查看版本号、构建类型与构建时间（打包时写入 `BuildConfig.BUILD_TIME`）。
+手机上的名字是「阿Z工具」。现在开放六个功能：每日要闻、每日养生、图片混淆、共产主义, 共同富裕、肉鸽攻略、热门剧场。「聊天模拟」代码仍在，工具箱入口暂时隐藏（见 `Tools.kt`）。以后加功能时，在 `app/src/main/java/com/qyan/aznews/toolbox/Tools.kt` 里加一条，再在 `MainActivity` 里接上打开方式。工具箱底部「关于我们」可查看版本号、构建类型与构建时间（打包时写入 `BuildConfig.BUILD_TIME`）。
 
 在项目根目录 `D:\workspace\qyan\az-news` 执行。Windows 用 `gradlew.bat`，不要依赖系统里有没有装 Gradle。
 
@@ -23,6 +23,7 @@
 11. 天气（`weather`）
 12. 空气质量（`aqi`）
 13. 节假日（`holiday`，内置国务院日程 2025～2027，无需联网）
+14. 热门剧场（`theater`，当月片单：电视剧 / 番剧 / 短视频 / 沙雕动画 / 电影 / 综艺，本地维护，无需联网）
 
 新装默认勾选的仍是每日要闻、每日金价、汇率、天气；新增板块默认关闭，生成页自行勾选。
 
@@ -39,6 +40,12 @@
 工具箱里的「每日养生」。按当前月份取广东、广西的应季蔬菜和水果，并附「广东人的早餐」清单（含今日可点轮换），生成一张可以保存和分享的图。图上会标「广东 · 广西」。其他地区先不做。
 
 四季食材在 `app/src/main/java/com/qyan/aznews/wellness/SeasonalProduce.kt`；早餐清单在 `GuangdongBreakfast.kt`。以后加别的养生小模块，在 `WellnessPoster` 里往海报上再追加一块。
+
+## 热门剧场
+
+工具箱里的「热门剧场」。按月份整理电视剧、动漫番剧、短视频、沙雕动画、电影、综艺等片单，每类 3～5 条；可勾选分类后生成分享图，也可在「每日要闻」里勾选板块 `theater` 画进资讯图。
+
+片单数据在 `app/src/main/java/com/qyan/aznews/theater/TheaterCatalog.kt`：在 `months` 里追加新的 `MonthPack(YearMonth.of(年, 月), …)` 即可换新月份；没有当月条目时会自动用最近一期。
 
 ## 肉鸽攻略
 

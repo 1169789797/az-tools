@@ -44,6 +44,12 @@ object Toolbox {
             summary = "明日方舟集成战略：主题机制、多结局解锁与稳定通关选择。",
             iconRes = R.drawable.tool_rogue,
         ),
+        Tool(
+            id = "theater",
+            title = "热门剧场",
+            summary = "每月电视剧、番剧、短视频、沙雕动画、电影与综艺片单，生成分享图。",
+            iconRes = R.drawable.tool_theater,
+        ),
         // 暂时不开放：聊天模拟（实现仍在，恢复时取消注释并确认 MainActivity 路由）
         // Tool(
         //     id = "chatmock",

@@ -21,5 +21,6 @@ object SectionRegistry {
         WeatherSection,
         AqiSection,
         HolidaySection,
+        TheaterSection,
     )
 }

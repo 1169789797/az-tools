@@ -35,6 +35,7 @@ import com.qyan.aznews.ui.NewsManualEditorScreen
 import com.qyan.aznews.ui.PosterPalettePreviewScreen
 import com.qyan.aznews.ui.PreviewScreen
 import com.qyan.aznews.ui.RogueScreen
+import com.qyan.aznews.ui.TheaterScreen
 import com.qyan.aznews.ui.ToolboxScreen
 import com.qyan.aznews.ui.WellnessScreen
 import com.qyan.aznews.ui.theme.AzNewsTheme
@@ -53,6 +54,7 @@ class MainActivity : ComponentActivity() {
                     "wellness" -> WellnessScreen(onBack = { page = "toolbox" })
                     "commune" -> CommuneScreen(onBack = { page = "toolbox" })
                     "rogue" -> RogueScreen(onBack = { page = "toolbox" })
+                    "theater" -> TheaterScreen(onBack = { page = "toolbox" })
                     "chatmock" -> ChatMockScreen(onBack = { page = "toolbox" })
                     "about" -> AboutScreen(onBack = { page = "toolbox" })
                     else -> ToolboxScreen { id ->
@@ -61,6 +63,7 @@ class MainActivity : ComponentActivity() {
                             "wellness" -> page = "wellness"
                             "commune" -> page = "commune"
                             "rogue" -> page = "rogue"
+                            "theater" -> page = "theater"
                             "chatmock" -> page = "chatmock"
                             "about" -> page = "about"
                             "obfuscate" -> context.startActivity(
