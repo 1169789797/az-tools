@@ -28,6 +28,7 @@ import com.qyan.aznews.obfuscate.ObfuscateActivity
 import com.qyan.aznews.ui.AboutScreen
 import com.qyan.aznews.ui.ChatMockScreen
 import com.qyan.aznews.ui.CommuneScreen
+import com.qyan.aznews.ui.HardwareScreen
 import com.qyan.aznews.ui.HomeScreen
 import com.qyan.aznews.ui.HomeViewModel
 import com.qyan.aznews.ui.NewsHistoryScreen
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
                     "commune" -> CommuneScreen(onBack = { page = "toolbox" })
                     "rogue" -> RogueScreen(onBack = { page = "toolbox" })
                     "theater" -> TheaterScreen(onBack = { page = "toolbox" })
+                    "hardware" -> HardwareScreen(onBack = { page = "toolbox" })
                     "chatmock" -> ChatMockScreen(onBack = { page = "toolbox" })
                     "about" -> AboutScreen(onBack = { page = "toolbox" })
                     else -> ToolboxScreen { id ->
@@ -64,6 +66,7 @@ class MainActivity : ComponentActivity() {
                             "commune" -> page = "commune"
                             "rogue" -> page = "rogue"
                             "theater" -> page = "theater"
+                            "hardware" -> page = "hardware"
                             "chatmock" -> page = "chatmock"
                             "about" -> page = "about"
                             "obfuscate" -> context.startActivity(

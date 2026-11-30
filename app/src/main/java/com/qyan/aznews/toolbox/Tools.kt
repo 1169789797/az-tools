@@ -50,6 +50,12 @@ object Toolbox {
             summary = "每月电视剧、番剧、短视频、沙雕动画、电影与综艺片单，生成分享图。",
             iconRes = R.drawable.tool_theater,
         ),
+        Tool(
+            id = "hardware",
+            title = "数码硬件",
+            summary = "台式机、平板、手机与 SoC 选购对比笔记，表格可左右滑动查看。",
+            iconRes = R.drawable.tool_hardware,
+        ),
         // 暂时不开放：聊天模拟（实现仍在，恢复时取消注释并确认 MainActivity 路由）
         // Tool(
         //     id = "chatmock",

@@ -1,6 +1,6 @@
 # 阿Z工具
 
-手机上的名字是「阿Z工具」。现在开放六个功能：每日要闻、每日养生、图片混淆、共产主义, 共同富裕、肉鸽攻略、热门剧场。「聊天模拟」代码仍在，工具箱入口暂时隐藏（见 `Tools.kt`）。以后加功能时，在 `app/src/main/java/com/qyan/aznews/toolbox/Tools.kt` 里加一条，再在 `MainActivity` 里接上打开方式。工具箱底部「关于我们」可查看版本号、构建类型与构建时间（打包时写入 `BuildConfig.BUILD_TIME`）。
+手机上的名字是「阿Z工具」。现在开放七个功能：每日要闻、每日养生、图片混淆、共产主义, 共同富裕、肉鸽攻略、热门剧场、数码硬件。「聊天模拟」代码仍在，工具箱入口暂时隐藏（见 `Tools.kt`）。以后加功能时，在 `app/src/main/java/com/qyan/aznews/toolbox/Tools.kt` 里加一条，再在 `MainActivity` 里接上打开方式。工具箱底部「关于我们」可查看版本号、构建类型与构建时间（打包时写入 `BuildConfig.BUILD_TIME`）。当前 App `versionName` 为 **2.0**（`versionCode` 5）。
 
 网页版「阿Z混淆」在 `web/`，用 GitHub Actions 发布，不打进安装包。App 里的图片混淆仍是 `app/src/main/assets/www/`，两份互不覆盖。
 
@@ -54,6 +54,16 @@
 工具箱里的「肉鸽攻略」。覆盖七个集成战略主题：灰蕈、傀影、水月、银凇、萨卡兹、界园、黑流树海（当前）。入口有「主题对照」（序号 / 官方名 / 俗称 / 特色机制）；再进主题详情看机制、干员与结局攻略。对照底稿见 `docs/ArkNight/肉鸽主题列表.png`。
 
 数据在 `app/src/main/java/com/qyan/aznews/rogue/`：模型与注册表是 `Models.kt`、`Themes.kt`；各主题正文在 `rogue/content/*.kt`。补某主题内容只改对应文件；给某结局补攻略时，把该结局的 `guide` 从 `null` 换成 `EndingGuide(...)` 即可，一般不用改 UI。切换「当前主题」时改对应主题的 `isCurrent`。
+
+## 数码硬件
+
+工具箱里的「数码硬件」。把原先独立仓库 **az-pc** 的硬件调研笔记迁进 App：DIY 台式机、平板、芯片与 SoC、手机。分类列表 → 文档列表 → Markdown 阅读（表格可横向滑动）；文内相对链接可在已登记文档间跳转。
+
+- 正文：`app/src/main/assets/hardware/`（从 az-pc 同步的 `.md`）
+- 目录索引：`app/src/main/java/com/qyan/aznews/hardware/Catalog.kt`
+- 界面：`ui/HardwareScreen.kt`；渲染：`hardware/MarkdownHtml.kt`
+
+以后在 az-pc 里改完笔记，把对应 Markdown 拷回 `assets/hardware/`，并在 `Catalog.kt` 补上新文档条目即可。
 
 ## 网页（阿Z混淆）
 
