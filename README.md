@@ -65,15 +65,15 @@
 
 推到 `main` 且改了 `web/` 或本工作流时，`.github/workflows/pages.yml` 把 `web/` 原样上传为 Pages 制品再发布。没有打包步骤。
 
-首次发布前，仓库必须是 **Public**，再到 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**。工作流用的默认令牌不能代你建站，这一步只做一次。选好后再推送，或在 Actions 里手动跑 **Deploy Pages**。
+首次开通按这三步（详情见 [docs/github-pages.md](docs/github-pages.md)）：
 
-发布地址是：
+1. 确认仓库是 **Public**（Settings → General → Danger Zone）
+2. **Settings → Pages**：Source 选 **GitHub Actions**（本仓库不要用 Deploy from a branch）
+3. 到 **Actions → Deploy Pages** 看构建是否成功
 
-```text
-https://1169789797.github.io/az-tools/
-```
+发布地址：`https://1169789797.github.io/az-tools/`
 
-本地看页面：用浏览器直接打开 `web/index.html`。页脚版本依赖 `fetch('version.json')`，用 `file://` 打开时这一项可能是空的，其余功能不受影响。
+本地看页面：直接打开 `web/index.html`。用 `file://` 时页脚版本可能读不到，不影响其它功能。
 
 ## 打一个新的安装包
 
