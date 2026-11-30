@@ -2,7 +2,9 @@
 
 手机上的名字是「阿Z工具」。现在开放六个功能：每日要闻、每日养生、图片混淆、共产主义, 共同富裕、肉鸽攻略、热门剧场。「聊天模拟」代码仍在，工具箱入口暂时隐藏（见 `Tools.kt`）。以后加功能时，在 `app/src/main/java/com/qyan/aznews/toolbox/Tools.kt` 里加一条，再在 `MainActivity` 里接上打开方式。工具箱底部「关于我们」可查看版本号、构建类型与构建时间（打包时写入 `BuildConfig.BUILD_TIME`）。
 
-在项目根目录 `D:\workspace\qyan\az-news` 执行。Windows 用 `gradlew.bat`，不要依赖系统里有没有装 Gradle。
+网页版「阿Z混淆」在 `web/`，用 GitHub Actions 发布，不打进安装包。App 里的图片混淆仍是 `app/src/main/assets/www/`，两份互不覆盖。
+
+在项目根目录执行。Windows 用 `gradlew.bat`，不要依赖系统里有没有装 Gradle。
 
 需要 JDK 17，以及 `local.properties` 里的 Android SDK 路径（Android Studio 打开工程时会自动写上）。
 
@@ -52,6 +54,24 @@
 工具箱里的「肉鸽攻略」。覆盖七个集成战略主题：灰蕈、傀影、水月、银凇、萨卡兹、界园、黑流树海（当前）。入口有「主题对照」（序号 / 官方名 / 俗称 / 特色机制）；再进主题详情看机制、干员与结局攻略。对照底稿见 `docs/ArkNight/肉鸽主题列表.png`。
 
 数据在 `app/src/main/java/com/qyan/aznews/rogue/`：模型与注册表是 `Models.kt`、`Themes.kt`；各主题正文在 `rogue/content/*.kt`。补某主题内容只改对应文件；给某结局补攻略时，把该结局的 `guide` 从 `null` 换成 `EndingGuide(...)` 即可，一般不用改 UI。切换「当前主题」时改对应主题的 `isCurrent`。
+
+## 网页（阿Z混淆）
+
+浏览器里打开的是 `web/index.html`。图片只在本地处理。页脚版本读同目录的 `web/version.json`（当前与旧 az-img 网页一致：`1.1.0` / `2`），和 App 的 `versionName` 不是同一个数。
+
+算法说明在 `docs/obfuscate/小番茄算法.md`。
+
+发布目录只有 `web/`：`index.html`、`ico.png`、`version.json`。相对路径按站点根目录解析，所以图标和版本文件必须跟 `index.html` 放在一起。仓库根目录是 Android 工程，`docs/` 里还有攻略文档，都不能当成网页根。
+
+推到 `main` 且改了 `web/` 或本工作流时，`.github/workflows/pages.yml` 把 `web/` 原样上传为 Pages 制品再发布。没有打包步骤。
+
+仓库需要先打开 Pages，构建来源选 **GitHub Actions**（Settings → Pages → Build and deployment → Source）。发布地址是：
+
+```text
+https://1169789797.github.io/az-tools/
+```
+
+本地看页面：用浏览器直接打开 `web/index.html`。页脚版本依赖 `fetch('version.json')`，用 `file://` 打开时这一项可能是空的，其余功能不受影响。
 
 ## 打一个新的安装包
 

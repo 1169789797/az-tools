@@ -1,0 +1,95 @@
+{
+  "$schema": "./recommend-config.schema.md",
+  "ffprobe": "ffprobe",
+  "ffmpeg": "ffmpeg",
+  "extensions": [".mp4", ".m4v", ".mov", ".mkv"],
+  "scanRecurseDefault": false,
+  "resolutionMetric": "maxSide",
+  "skipWhen": {
+    "efficientCodecs": ["hevc", "h265", "hev1", "hvc1", "av1", "av01", "vp9"],
+    "videoKbpsAtOrBelow": 900,
+    "maxSideAtOrBelow": 1080,
+    "note": "高效编码且视频码率已低、且长边不超过1080 → 建议跳过"
+  },
+  "alsoSkipWhen": {
+    "maxSideAtOrBelow": 720,
+    "videoKbpsAtOrBelow": 1200,
+    "anyCodec": true,
+    "note": "长边≤720 且码率已不高 → 跳过"
+  },
+  "tierRules": [
+    {
+      "id": "4k-to-1080p",
+      "minMaxSide": 2160,
+      "recommendation": "downscale",
+      "targetMaxSide": 1080,
+      "encoder": "libx265",
+      "crf": 26,
+      "preset": "medium",
+      "summary": "4K 及以上 → 缩放到 1080p 并重编码（H.265）"
+    },
+    {
+      "id": "2k-to-1080p",
+      "minMaxSide": 1440,
+      "maxMaxSide": 2159,
+      "recommendation": "downscale",
+      "targetMaxSide": 1080,
+      "encoder": "libx265",
+      "crf": 26,
+      "preset": "medium",
+      "summary": "2K/1440p → 1080p"
+    },
+    {
+      "id": "1080p-high-bitrate",
+      "minMaxSide": 1080,
+      "maxMaxSide": 1439,
+      "minVideoKbps": 2500,
+      "recommendation": "reencode",
+      "targetMaxSide": 1080,
+      "encoder": "libx265",
+      "crf": 26,
+      "preset": "medium",
+      "summary": "约 1080p 且视频码率偏高 → 同分辨率 H.265 重编码"
+    },
+    {
+      "id": "1080p-mid-to-720p",
+      "minMaxSide": 1080,
+      "maxMaxSide": 1439,
+      "maxVideoKbps": 2499,
+      "recommendation": "downscale",
+      "targetMaxSide": 720,
+      "encoder": "libx265",
+      "crf": 27,
+      "preset": "medium",
+      "summary": "约 1080p 但码率中等 → 可降到 720p 以换体积"
+    },
+    {
+      "id": "between-720-1080",
+      "minMaxSide": 721,
+      "maxMaxSide": 1079,
+      "recommendation": "downscale",
+      "targetMaxSide": 720,
+      "encoder": "libx265",
+      "crf": 27,
+      "preset": "medium",
+      "summary": "介于 720p～1080p 之间 → 720p"
+    },
+    {
+      "id": "already-720-or-less",
+      "maxMaxSide": 720,
+      "recommendation": "evaluate",
+      "summary": "长边≤720：若码率高可重编码，否则倾向跳过（由 skipWhen 判定）"
+    }
+  ],
+  "highBitrateForReencodeKbps": 1800,
+  "output": {
+    "tagHvc1ForApple": true,
+    "movflagsFastStart": true
+  },
+  "audio": {
+    "stripInCommandsDefault": false,
+    "reencodeAudioCodec": "aac",
+    "reencodeAudioBitrateKbps": 128
+  },
+  "suffixOut": "_compressed"
+}
