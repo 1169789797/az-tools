@@ -63,9 +63,9 @@
 
 发布目录只有 `web/`：`index.html`、`ico.png`、`version.json`。相对路径按站点根目录解析，所以图标和版本文件必须跟 `index.html` 放在一起。仓库根目录是 Android 工程，`docs/` 里还有攻略文档，都不能当成网页根。
 
-推到 `main` 且改了 `web/` 或本工作流时，`.github/workflows/pages.yml` 把 `web/` 原样上传为 Pages 制品再发布。没有打包步骤。
+推到 `main` 且改了 `web/` 或本工作流时，`.github/workflows/pages.yml` 把 `web/` 原样上传为 Pages 制品再发布。没有打包步骤。仓库已公开、站点还没建时，这一步会自动开通 Pages，构建方式是 GitHub Actions。
 
-仓库需要先打开 Pages，构建来源选 **GitHub Actions**（Settings → Pages → Build and deployment → Source）。发布地址是：
+发布地址是：
 
 ```text
 https://1169789797.github.io/az-tools/
