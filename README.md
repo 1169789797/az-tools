@@ -63,7 +63,9 @@
 
 发布目录只有 `web/`：`index.html`、`ico.png`、`version.json`。相对路径按站点根目录解析，所以图标和版本文件必须跟 `index.html` 放在一起。仓库根目录是 Android 工程，`docs/` 里还有攻略文档，都不能当成网页根。
 
-推到 `main` 且改了 `web/` 或本工作流时，`.github/workflows/pages.yml` 把 `web/` 原样上传为 Pages 制品再发布。没有打包步骤。仓库已公开、站点还没建时，这一步会自动开通 Pages，构建方式是 GitHub Actions。
+推到 `main` 且改了 `web/` 或本工作流时，`.github/workflows/pages.yml` 把 `web/` 原样上传为 Pages 制品再发布。没有打包步骤。
+
+首次发布前，仓库必须是 **Public**，再到 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**。工作流用的默认令牌不能代你建站，这一步只做一次。选好后再推送，或在 Actions 里手动跑 **Deploy Pages**。
 
 发布地址是：
 

@@ -12,8 +12,6 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  # 站点还不存在时，configure-pages 用 GITHUB_TOKEN 建站需要这项
-  administration: write
 
 concurrency:
   group: pages
@@ -31,8 +29,6 @@ jobs:
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
