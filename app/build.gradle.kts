@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -8,6 +9,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+base {
+    archivesName.set("azTool")
+}
+
 android {
     namespace = "com.qyan.aznews"
     compileSdk = 35
@@ -16,8 +21,20 @@ android {
         applicationId = "com.qyan.aznews"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.0"
+
+        val versionFile = rootProject.file("version.json")
+        check(versionFile.isFile) {
+            "缺少根目录 version.json，请先创建（version + versionCode）"
+        }
+        @Suppress("UNCHECKED_CAST")
+        val versionJson = JsonSlurper().parseText(versionFile.readText()) as Map<String, Any>
+        val appVersionName = versionJson["version"] as? String
+        val appVersionCode = (versionJson["versionCode"] as? Number)?.toInt()
+        check(!appVersionName.isNullOrBlank() && appVersionCode != null && appVersionCode > 0) {
+            "version.json 须包含 version（非空字符串）与 versionCode（正整数）"
+        }
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         val buildTime = ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))

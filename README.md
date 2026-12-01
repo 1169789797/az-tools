@@ -1,6 +1,8 @@
 # 阿Z工具
 
-手机上的名字是「阿Z工具」。现在开放七个功能：每日要闻、每日养生、图片混淆、共产主义, 共同富裕、肉鸽攻略、热门剧场、数码硬件。「聊天模拟」代码仍在，工具箱入口暂时隐藏（见 `Tools.kt`）。以后加功能时，在 `app/src/main/java/com/qyan/aznews/toolbox/Tools.kt` 里加一条，再在 `MainActivity` 里接上打开方式。工具箱底部「关于我们」可查看版本号、构建类型与构建时间（打包时写入 `BuildConfig.BUILD_TIME`）。当前 App `versionName` 为 **2.0**（`versionCode` 5）。
+手机上的名字是「阿Z工具」。现在开放八个功能：每日要闻、每日养生、图片混淆、共产主义, 共同富裕、肉鸽攻略、热门剧场、数码硬件、编码 AI。「聊天模拟」代码仍在，工具箱入口暂时隐藏（见 `Tools.kt`）。以后加功能时，在 `app/src/main/java/com/qyan/aznews/toolbox/Tools.kt` 里加一条，再在 `MainActivity` 里接上打开方式。工具箱底部「关于我们」可查看版本号、构建类型与构建时间（打包时写入 `BuildConfig.BUILD_TIME`）。
+
+**App 版本**：单一来源为仓库根目录 [`version.json`](version.json)（`version` 展示名、`versionCode` 内部递增号）。`app/build.gradle.kts` 打包时读取该文件。跑 [`run.sh`](run.sh) 打安装包前会自动 `versionCode + 1` 并同步 `app/src/main/assets/www/version.json`；[`run_debug.sh`](run_debug.sh) / 日常 `installDebug` **不会**改版本。大版本请手改 `version`（如 `2.0` → `2.1`），小构建号交给 `run.sh`。
 
 网页版「阿Z混淆」在 `web/`，用 GitHub Actions 发布，不打进安装包。App 里的图片混淆仍是 `app/src/main/assets/www/`，两份互不覆盖。
 
@@ -65,6 +67,16 @@
 
 以后在 az-pc 里改完笔记，把对应 Markdown 拷回 `assets/hardware/`，并在 `Catalog.kt` 补上新文档条目即可。
 
+## 编码 AI
+
+工具箱里的「编码 AI」。记录编程 AI **自用订阅**、**海外套餐对比**与单产品调研（暂不含国产方案）。交互与数码硬件相同：分类 → 文档列表 → Markdown 阅读（表格可横滑）。
+
+- 正文：`app/src/main/assets/dev-ai/`
+- 目录索引：`app/src/main/java/com/qyan/aznews/devai/Catalog.kt`
+- 界面：`ui/DevAiScreen.kt`
+
+增删文章时同步改 `devai/Catalog.kt` 里的文档条目即可。
+
 ## 网页（阿Z混淆）
 
 浏览器里打开的是 `web/index.html`。图片只在本地处理。页脚版本读同目录的 `web/version.json`（当前与旧 az-img 网页一致：`1.1.0` / `2`），和 App 的 `versionName` 不是同一个数。
@@ -87,6 +99,14 @@
 
 ## 打一个新的安装包
 
+需要**顺便把内部版本号加一**时（自己装机、发别人测试包），在项目根用 Git Bash 跑：
+
+```bash
+./run.sh
+```
+
+会先递增 `version.json` 里的 `versionCode`，再 `assembleDebug`。频繁开发调试请用 `run_debug.sh` 或下面的 `gradlew`，不会动版本号。
+
 日常用调试包，可以直接装到手机：
 
 ```bat
@@ -96,7 +116,7 @@
 包在：
 
 ```text
-app\build\outputs\apk\debug\app-debug.apk
+app\build\outputs\apk\debug\azTool-debug.apk
 ```
 
 手机已打开 USB 调试并连上电脑时，打完并装上：
@@ -108,7 +128,7 @@ app\build\outputs\apk\debug\app-debug.apk
 只装已经打好的包：
 
 ```bat
-adb install -r app\build\outputs\apk\debug\app-debug.apk
+adb install -r app\build\outputs\apk\debug\azTool-debug.apk
 ```
 
 vivo 如果提示安装被拒绝，先在开发者选项里打开「USB调试（安全设置）」或「USB安装」。
@@ -122,7 +142,7 @@ vivo 如果提示安装被拒绝，先在开发者选项里打开「USB调试（
 
 `testDebugUnitTest` 跑本地单元测试。
 
-`assembleRelease` 打出的是未签名包 `app\build\outputs\apk\release\app-release-unsigned.apk`，不能直接安装。要发给别人用，需要自己的签名证书。平时装机用上面的 debug 包即可。
+`assembleRelease` 打出的是未签名包 `app\build\outputs\apk\release\azTool-release-unsigned.apk`，不能直接安装。要发给别人用，需要自己的签名证书。平时装机用上面的 debug 包即可。
 
 ## 清理构建缓存
 

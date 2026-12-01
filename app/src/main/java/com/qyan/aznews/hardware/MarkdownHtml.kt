@@ -9,8 +9,11 @@ import java.io.InputStreamReader
  * 不做完整 CommonMark；够用即可。
  */
 object HardwareMarkdown {
-    fun loadAsset(context: Context, relativePath: String): String {
-        val path = "hardware/${relativePath.replace('\\', '/')}"
+    fun loadAsset(context: Context, relativePath: String): String =
+        loadAssetFromRoot(context, "hardware", relativePath)
+
+    fun loadAssetFromRoot(context: Context, assetsRoot: String, relativePath: String): String {
+        val path = "${assetsRoot}/${relativePath.replace('\\', '/')}"
         return context.assets.open(path).use { stream ->
             BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).readText()
         }
