@@ -79,11 +79,11 @@
 
 ## 网页（阿Z混淆）
 
-浏览器里打开的是 `web/index.html`。图片只在本地处理。页脚版本读同目录的 `web/version.json`（当前与旧 az-img 网页一致：`1.1.0` / `2`），和 App 的 `versionName` 不是同一个数。
+浏览器里打开的是 `web/index.html`（图片混淆）。同目录 `web/compress.html`（阿Z图片压缩）是图片压缩和改尺寸：默认缩小到 50%，也可指定宽度；压缩可选 PNG 减色、JPEG 或 WebP。图片只在本地处理。页脚版本读同目录的 `web/version.json`（当前 `1.2.0` / `3`），和 App 的 `versionName` 不是同一个数。
 
-算法说明在 `docs/obfuscate/小番茄算法.md`。
+算法说明在 `docs/obfuscate/小番茄算法.md`。PNG 减色用 `web/vendor/UPNG.js`（依赖同目录的 `pako.min.js`）。
 
-发布目录只有 `web/`：`index.html`、`ico.png`、`version.json`。相对路径按站点根目录解析，所以图标和版本文件必须跟 `index.html` 放在一起。仓库根目录是 Android 工程，`docs/` 里还有攻略文档，都不能当成网页根。
+发布目录只有 `web/`：`index.html`、`compress.html`、`ico.png`、`version.json`、`vendor/UPNG.js`、`vendor/pako.min.js`。相对路径按站点根目录解析，所以图标、版本和 `vendor/` 必须跟页面放在一起。仓库根目录是 Android 工程，`docs/` 里还有攻略文档，都不能当成网页根。
 
 推到 `main` 且改了 `web/` 或本工作流时，`.github/workflows/pages.yml` 把 `web/` 原样上传为 Pages 制品再发布。没有打包步骤。
 

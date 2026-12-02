@@ -107,6 +107,27 @@
     .header-main { flex: 1; min-width: 0; }
     .header h1 { font-size: 1.25rem; font-weight: 700; }
     .header p { font-size: 0.75rem; color: var(--text-dim); margin-top: 4px; }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .header-link {
+      display: flex;
+      align-items: center;
+      height: 36px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .header-link:active { transform: scale(0.96); }
     .theme-toggle {
       flex-shrink: 0;
       width: 36px;
@@ -208,9 +229,9 @@
       gap: 8px;
     }
     .btn {
-      padding: 11px 8px;
+      padding: 9px 8px;
       border: none;
-      border-radius: 10px;
+      border-radius: 16px;
       font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
@@ -247,9 +268,12 @@
       margin-left: auto;
     }
     .btn-sm {
-      padding: 5px 10px;
-      font-size: 0.72rem;
+      min-height: 32px;
+      height: 32px;
+      padding: 0 12px;
+      font-size: 0.75rem;
       font-weight: 500;
+      border-radius: 10px;
     }
     .batch-list {
       display: flex;
@@ -304,6 +328,19 @@
     .batch-status.done { color: var(--success); }
     .batch-status.error { color: var(--primary); }
     .batch-status.processing { color: var(--accent); }
+    .batch-status-ok {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--success);
+      color: var(--on-success);
+      font-size: 0.62rem;
+      font-weight: 700;
+      line-height: 1;
+    }
     .batch-item-actions {
       display: flex;
       align-items: center;
@@ -342,9 +379,9 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: calc(var(--preview-max, 100px) + 10px);
+      min-height: calc(var(--preview-max, 100px) + 4px);
       min-width: 0;
-      padding: 6px 4px;
+      padding: 4px 2px;
       position: relative;
       overflow: hidden;
     }
@@ -353,17 +390,6 @@
       transition: outline-color 0.15s;
     }
     .batch-thumb.clickable:active { opacity: 0.85; }
-    .batch-thumb-label {
-      position: absolute;
-      top: 4px;
-      left: 6px;
-      font-size: 0.58rem;
-      color: var(--text-dim);
-      background: var(--badge-scrim);
-      padding: 1px 4px;
-      border-radius: 4px;
-      pointer-events: none;
-    }
     canvas.preview-canvas {
       display: block;
       border-radius: 3px;
@@ -598,7 +624,10 @@
         <h1>阿Z混淆</h1>
         <p>纯前端处理，图片不会上传到服务器</p>
       </div>
-      <button type="button" class="theme-toggle" id="themeToggle" aria-label="切换到日间模式">☀️</button>
+      <div class="header-actions">
+        <a class="header-link" href="compress.html">压缩</a>
+        <button type="button" class="theme-toggle" id="themeToggle" aria-label="切换到日间模式">☀️</button>
+      </div>
     </header>
 
     <div class="controls">
@@ -1219,11 +1248,18 @@
     placeholderEl.style.display = 'none';
   }
 
-  function setItemStatus(item, status, text) {
+  function setItemStatus(item, status, text, options) {
     item.status = status;
     if (item.ui?.statusEl) {
-      item.ui.statusEl.textContent = text;
-      item.ui.statusEl.className = 'batch-status' + (status === 'done' ? ' done' : status === 'error' ? ' error' : status === 'processing' ? ' processing' : '');
+      const el = item.ui.statusEl;
+      const base = 'batch-status' + (status === 'done' ? ' done' : status === 'error' ? ' error' : status === 'processing' ? ' processing' : '');
+      if (options && options.okIcon) {
+        el.className = base;
+        el.innerHTML = '<span class="batch-status-ok" aria-label="已反混淆">✓</span>';
+      } else {
+        el.className = base;
+        el.textContent = text;
+      }
     }
   }
 
@@ -1274,12 +1310,10 @@
       </div>
       <div class="batch-preview-row">
         <div class="batch-thumb">
-          <span class="batch-thumb-label">原图</span>
           <canvas class="preview-canvas"></canvas>
           <div class="thumb-placeholder">—</div>
         </div>
         <div class="batch-thumb">
-          <span class="batch-thumb-label">结果</span>
           <canvas class="preview-canvas"></canvas>
           <div class="thumb-placeholder">待处理</div>
         </div>
@@ -1434,7 +1468,7 @@
       item.workImageData = transformItemData(item, encrypt);
       item.lastAction = encrypt ? 'encrypt' : 'decrypt';
       item.hasResult = true;
-      setItemStatus(item, 'done', encrypt ? '已混淆' : '已反混淆');
+      setItemStatus(item, 'done', encrypt ? '已混淆' : '', encrypt ? null : { okIcon: true });
       refreshItemPreview(item);
     } catch (e) {
       setItemStatus(item, 'error', '失败');
