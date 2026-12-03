@@ -4,6 +4,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,11 +22,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,8 +43,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qyan.aznews.BuildConfig
+import com.qyan.aznews.toolbox.AdminModeStore
 import com.qyan.aznews.toolbox.Toolbox
 import com.qyan.aznews.ui.theme.AzCardShape
+import kotlinx.coroutines.launch
 import com.qyan.aznews.ui.theme.Card
 import com.qyan.aznews.ui.theme.Ink
 import com.qyan.aznews.ui.theme.Line
@@ -50,12 +62,27 @@ data class AppAboutInfo(
     val buildTime: String,
     val minSdk: Int,
     val targetSdk: Int,
-    val tools: List<String>,
 )
 
+private const val VERSION_TAP_WINDOW_MS = 3_000L
+private const val VERSION_TAP_COUNT = 5
+
 @Composable
-fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun AboutScreen(
+    adminMode: Boolean,
+    onAdminModeChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val versionTapTimes = remember { mutableStateListOf<Long>() }
+    var showAdminBadge by remember(adminMode) { mutableStateOf(adminMode) }
+    LaunchedEffect(adminMode) { showAdminBadge = adminMode }
+    val visibleToolTitles = remember(adminMode) {
+        Toolbox.visibleTools(adminMode).map { it.title }
+    }
     val info = remember {
         val pm = context.packageManager
         val pkg = context.packageName
@@ -82,12 +109,27 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             buildTime = BuildConfig.BUILD_TIME,
             minSdk = context.applicationInfo.minSdkVersion,
             targetSdk = context.applicationInfo.targetSdkVersion,
-            tools = Toolbox.tools.map { it.title },
         )
     }
+    fun onVersionTapped() {
+        val now = System.currentTimeMillis()
+        versionTapTimes.add(now)
+        versionTapTimes.removeAll { now - it > VERSION_TAP_WINDOW_MS }
+        if (versionTapTimes.size >= VERSION_TAP_COUNT) {
+            versionTapTimes.clear()
+            val next = !adminMode
+            AdminModeStore.setAdmin(context, next)
+            onAdminModeChange(next)
+            showAdminBadge = next
+            scope.launch {
+                snackbar.showSnackbar(if (next) "管理员模式已开启" else "管理员模式已关闭")
+            }
+        }
+    }
     BackHandler(onBack = onBack)
+    Box(modifier.fillMaxSize()) {
     Column(
-        modifier
+        Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -122,7 +164,11 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 AboutRow("应用名称", info.appName)
-                AboutRow("版本号", info.versionName)
+                AboutRow(
+                    "版本号",
+                    info.versionName,
+                    onValueClick = { onVersionTapped() },
+                )
                 AboutRow("内部版本", info.versionCode.toString())
                 AboutRow("构建类型", info.buildType)
                 AboutRow("构建时间", info.buildTime)
@@ -142,11 +188,15 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Text("内置工具", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(10.dp))
-                info.tools.forEachIndexed { index, title ->
+                if (showAdminBadge) {
+                    Text("管理员模式", color = Red, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                }
+                visibleToolTitles.forEachIndexed { index, title ->
                     AboutRow(
                         label = "${index + 1}",
                         value = title,
-                        last = index == info.tools.lastIndex,
+                        last = index == visibleToolTitles.lastIndex,
                     )
                 }
             }
@@ -159,6 +209,14 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             lineHeight = 18.sp,
         )
         Spacer(Modifier.height(28.dp))
+    }
+        SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(16.dp),
+        )
     }
 }
 
@@ -184,6 +242,7 @@ private fun AboutRow(
     value: String,
     subtitle: String? = null,
     last: Boolean = false,
+    onValueClick: (() -> Unit)? = null,
 ) {
     Row(
         Modifier
@@ -197,7 +256,17 @@ private fun AboutRow(
             fontSize = 13.sp,
             modifier = Modifier.width(88.dp),
         )
-        Column(Modifier.weight(1f)) {
+        Column(
+            Modifier
+                .weight(1f)
+                .then(
+                    if (onValueClick != null) {
+                        Modifier.clickable(onClick = onValueClick)
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
             Text(
                 value,
                 color = Ink,

@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -31,12 +32,16 @@ import androidx.core.view.WindowInsetsControllerCompat
 import java.io.OutputStream
 
 /**
- * 图片混淆页。算法在 assets/www 里，和 az-img 同一份页面，只在本机处理。
+ * 图片处理（混淆 / 压缩）。双 WebView 切换，避免 App 内整页跳转。
  */
 class ObfuscateActivity : ComponentActivity() {
 
     private lateinit var root: FrameLayout
-    private lateinit var webView: WebView
+    private lateinit var webViewObfuscate: WebView
+    private lateinit var webViewCompress: WebView
+    private var compressPageLoaded = false
+    private var showingCompress = false
+
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
 
     private val saveLock = Any()
@@ -78,14 +83,23 @@ class ObfuscateActivity : ComponentActivity() {
         window.navigationBarColor = Color.TRANSPARENT
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#0F0F1A")) }
-        webView = WebView(this)
+        webViewObfuscate = createToolWebView()
+        webViewCompress = createToolWebView()
         root.addView(
-            webView,
+            webViewObfuscate,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
             ),
         )
+        root.addView(
+            webViewCompress,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        webViewCompress.visibility = View.GONE
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(
@@ -97,20 +111,53 @@ class ObfuscateActivity : ComponentActivity() {
         }
         WindowInsetsControllerCompat(window, root).isAppearanceLightStatusBars = false
         ViewCompat.requestApplyInsets(root)
-        setupWebView()
+        setupWebView(webViewObfuscate)
+        setupWebView(webViewCompress)
         requestMediaPermissionIfNeeded()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webView.canGoBack()) webView.goBack() else finish()
+                if (showingCompress) {
+                    showObfuscate()
+                    return
+                }
+                if (webViewObfuscate.canGoBack()) {
+                    webViewObfuscate.goBack()
+                } else {
+                    finish()
+                }
             }
         })
+
+        webViewObfuscate.loadUrl(OBFUSCATE_URL)
     }
 
+    private val pageFinishedInject = """
+        window.__AZ_ANDROID_APP__=true;
+        (function(){
+          if (window.__azStatusHook) return;
+          window.__azStatusHook = true;
+          var orig = window.applyTheme;
+          function sync(){
+            try {
+              AndroidBridge.setLightTheme(document.documentElement.getAttribute('data-theme') === 'light');
+            } catch (e) {}
+          }
+          if (typeof orig === 'function') {
+            window.applyTheme = function(theme){ orig(theme); sync(); };
+          }
+          sync();
+          if (typeof window.bindAppToolNav === 'function') window.bindAppToolNav();
+        })();
+    """.trimIndent()
+
     @SuppressLint("SetJavaScriptEnabled")
-    private fun setupWebView() {
-        webView.setBackgroundColor(Color.parseColor("#F3F4F8"))
-        webView.settings.apply {
+    private fun createToolWebView(): WebView =
+        WebView(this).apply { setBackgroundColor(Color.parseColor("#F3F4F8")) }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupWebView(target: WebView) {
+        target.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             allowFileAccess = true
@@ -123,32 +170,13 @@ class ObfuscateActivity : ComponentActivity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             cacheMode = WebSettings.LOAD_DEFAULT
         }
-        webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
-        webView.webViewClient = object : WebViewClient() {
+        target.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
+        target.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String?) {
-                view.evaluateJavascript(
-                    """
-                    window.__AZ_ANDROID_APP__=true;
-                    (function(){
-                      if (window.__azStatusHook) return;
-                      window.__azStatusHook = true;
-                      var orig = window.applyTheme;
-                      function sync(){
-                        try {
-                          AndroidBridge.setLightTheme(document.documentElement.getAttribute('data-theme') === 'light');
-                        } catch (e) {}
-                      }
-                      if (typeof orig === 'function') {
-                        window.applyTheme = function(theme){ orig(theme); sync(); };
-                      }
-                      sync();
-                    })();
-                    """.trimIndent(),
-                    null,
-                )
+                view.evaluateJavascript(pageFinishedInject, null)
             }
         }
-        webView.webChromeClient = object : WebChromeClient() {
+        target.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
                 webView: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>?,
@@ -170,10 +198,60 @@ class ObfuscateActivity : ComponentActivity() {
                 }
             }
         }
-        webView.loadUrl("file:///android_asset/www/index.html")
+    }
+
+    private fun ensureCompressLoaded() {
+        if (compressPageLoaded) return
+        compressPageLoaded = true
+        webViewCompress.loadUrl(COMPRESS_URL)
+    }
+
+    private fun showObfuscate() {
+        showingCompress = false
+        webViewObfuscate.visibility = View.VISIBLE
+        webViewCompress.visibility = View.GONE
+        webViewObfuscate.evaluateJavascript(
+            """
+            try {
+              if (typeof applyTheme === 'function') {
+                var t = localStorage.getItem('az-img-theme');
+                applyTheme(t === 'light' ? 'light' : 'dark');
+              }
+            } catch (e) {}
+            """.trimIndent(),
+            null,
+        )
+    }
+
+    private fun showCompress() {
+        ensureCompressLoaded()
+        showingCompress = true
+        webViewObfuscate.visibility = View.GONE
+        webViewCompress.visibility = View.VISIBLE
+        webViewCompress.evaluateJavascript(
+            """
+            try {
+              if (typeof applyTheme === 'function') {
+                var t = localStorage.getItem('az-img-theme');
+                applyTheme(t === 'light' ? 'light' : 'dark');
+              }
+            } catch (e) {}
+            """.trimIndent(),
+            null,
+        )
     }
 
     private inner class AndroidBridge {
+        @JavascriptInterface
+        fun switchImageTool(mode: String) {
+            runOnUiThread {
+                when (mode.lowercase().trim()) {
+                    "compress" -> showCompress()
+                    else -> showObfuscate()
+                }
+            }
+        }
+
         @JavascriptInterface
         fun beginSave(fileName: String, mimeType: String): Boolean {
             return try {
@@ -354,15 +432,23 @@ class ObfuscateActivity : ComponentActivity() {
         if (needed.isNotEmpty()) permissionLauncher.launch(needed.toTypedArray())
     }
 
+    private fun destroyWebView(wv: WebView) {
+        wv.apply {
+            loadUrl("about:blank")
+            stopLoading()
+            destroy()
+        }
+    }
+
     override fun onDestroy() {
         synchronized(saveLock) { abortSaveLocked() }
-        if (::webView.isInitialized) {
-            webView.apply {
-                loadUrl("about:blank")
-                stopLoading()
-                destroy()
-            }
-        }
+        if (::webViewObfuscate.isInitialized) destroyWebView(webViewObfuscate)
+        if (::webViewCompress.isInitialized) destroyWebView(webViewCompress)
         super.onDestroy()
+    }
+
+    companion object {
+        private const val OBFUSCATE_URL = "file:///android_asset/www/index.html"
+        private const val COMPRESS_URL = "file:///android_asset/www/compress.html"
     }
 }

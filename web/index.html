@@ -1545,19 +1545,54 @@
     showToast('全部重渲染完成');
   }
 
+  /** Android WebView：分块写入相册，避免 data: URL 过大导致闪退 */
+  function saveDataUrlViaAndroid(dataUrl, fileName) {
+    if (!window.AndroidBridge || typeof AndroidBridge.beginSave !== 'function') return false;
+    const comma = dataUrl.indexOf(',');
+    if (comma < 0) return false;
+    const meta = dataUrl.slice(0, comma);
+    const b64 = dataUrl.slice(comma + 1);
+    let mime = 'image/jpeg';
+    if (meta.indexOf('image/png') !== -1) mime = 'image/png';
+    else if (meta.indexOf('image/webp') !== -1) mime = 'image/webp';
+    if (!AndroidBridge.beginSave(fileName, mime)) return false;
+    const CHUNK = 256 * 1024;
+    try {
+      for (let i = 0; i < b64.length; i += CHUNK) {
+        if (!AndroidBridge.appendChunk(b64.slice(i, i + CHUNK))) {
+          if (typeof AndroidBridge.cancelSave === 'function') AndroidBridge.cancelSave();
+          return false;
+        }
+      }
+      return !!AndroidBridge.endSave();
+    } catch (err) {
+      if (typeof AndroidBridge.cancelSave === 'function') AndroidBridge.cancelSave();
+      return false;
+    }
+  }
+
   function triggerImageDownload(imageData, baseFileName, options = {}) {
     const { typeLabel = '', batchIndex = null, batchTotal = 1 } = options;
     workCanvas.width = imageData.width;
     workCanvas.height = imageData.height;
     workCtx.putImageData(imageData, 0, 0);
-    const link = document.createElement('a');
     const algoName = Algorithms[algorithmSelect.value].name.replace(/\s+/g, '_');
     const batchSuffix = batchTotal > 1 && batchIndex != null
       ? `_${String(batchIndex + 1).padStart(2, '0')}`
       : '';
     const labelPart = typeLabel ? `_${typeLabel}` : '';
-    link.download = `${baseFileName}${labelPart}_${algoName}${batchSuffix}.jpg`;
-    link.href = workCanvas.toDataURL('image/jpeg', 0.95);
+    const fileName = `${baseFileName}${labelPart}_${algoName}${batchSuffix}.jpg`;
+    const dataUrl = workCanvas.toDataURL('image/jpeg', 0.95);
+
+    if (window.AndroidBridge || window.__AZ_ANDROID_APP__) {
+      const ok = saveDataUrlViaAndroid(dataUrl, fileName);
+      if (!ok) showToast('保存失败');
+      return;
+    }
+
+    const link = document.createElement('a');
+    link.download = fileName;
+    link.href = dataUrl;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1974,12 +2009,25 @@
   $('btnDownload').addEventListener('click', downloadAll);
   $('btnClear').addEventListener('click', clearBatch);
 
+  /** App 内顶栏切换混淆/压缩，不走页面跳转（原生双 WebView 切换）。 */
+  function bindAppToolNav() {
+    const link = document.querySelector('.header-link[href="compress.html"]');
+    if (!link || link.dataset.appNavBound) return;
+    if (!(window.__AZ_ANDROID_APP__ || (window.AndroidBridge && AndroidBridge.switchImageTool))) return;
+    link.dataset.appNavBound = '1';
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      try { AndroidBridge.switchImageTool('compress'); } catch (err) {}
+    });
+  }
+
   initTheme();
   loadAppVersion();
   algorithmSelect.value = 'tomato';
   syncPreviewThumbCss();
   updateKeyUI();
   updateBatchUI();
+  bindAppToolNav();
   </script>
 </body>
 </html>

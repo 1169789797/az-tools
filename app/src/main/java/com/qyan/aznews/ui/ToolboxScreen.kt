@@ -40,7 +40,8 @@ import com.qyan.aznews.ui.theme.Mute
 import com.qyan.aznews.ui.theme.Red
 
 @Composable
-fun ToolboxScreen(onOpen: (String) -> Unit) {
+fun ToolboxScreen(adminMode: Boolean, onOpen: (String) -> Unit) {
+    val tools = Toolbox.visibleTools(adminMode)
     Column(
         Modifier
             .fillMaxSize()
@@ -52,9 +53,13 @@ fun ToolboxScreen(onOpen: (String) -> Unit) {
         Spacer(Modifier.height(20.dp))
         Text("阿Z工具", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Text("常用的小工具放在一起，后面还可以继续加。", color = Mute, fontSize = 14.sp)
+        Text(
+            if (adminMode) "管理员模式：已显示全部工具。" else "常用的小工具放在一起，后面还可以继续加。",
+            color = Mute,
+            fontSize = 14.sp,
+        )
         Spacer(Modifier.height(20.dp))
-        Toolbox.tools.forEach { tool ->
+        tools.forEach { tool ->
             Surface(
                 color = Card,
                 shape = AzCardShape,

@@ -13,6 +13,10 @@ data class Tool(
 )
 
 object Toolbox {
+
+    /** 默认对普通用户隐藏，管理员模式才显示。 */
+    val hiddenUnlessAdmin = setOf("wellness", "commune", "dev-ai")
+
     val tools = listOf(
         Tool(
             id = "news",
@@ -28,8 +32,8 @@ object Toolbox {
         ),
         Tool(
             id = "obfuscate",
-            title = "图片混淆",
-            summary = "在手机本地混淆或还原图片，不会上传。",
+            title = "图片处理",
+            summary = "本地图片混淆、还原，或压缩改尺寸，不会上传。",
             iconRes = R.drawable.tool_obfuscate,
         ),
         Tool(
@@ -62,6 +66,12 @@ object Toolbox {
             summary = "编程 AI 套餐对比、自用记录与选购笔记（海外为主，表格可横滑）。",
             iconRes = R.drawable.tool_dev_ai,
         ),
+        Tool(
+            id = "wechat-grab",
+            title = "公众号拉图",
+            summary = "粘贴文章链接，批量保存正文图片到相册，不上传云端。",
+            iconRes = R.drawable.tool_wechat_grab,
+        ),
         // 暂时不开放：聊天模拟（实现仍在，恢复时取消注释并确认 MainActivity 路由）
         // Tool(
         //     id = "chatmock",
@@ -70,4 +80,7 @@ object Toolbox {
         //     iconRes = R.drawable.tool_chatmock,
         // ),
     )
+
+    fun visibleTools(adminMode: Boolean): List<Tool> =
+        if (adminMode) tools else tools.filter { it.id !in hiddenUnlessAdmin }
 }

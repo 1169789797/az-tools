@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qyan.aznews.obfuscate.ObfuscateActivity
+import com.qyan.aznews.toolbox.AdminModeStore
 import com.qyan.aznews.ui.AboutScreen
 import com.qyan.aznews.ui.ChatMockScreen
 import com.qyan.aznews.ui.CommuneScreen
@@ -39,6 +40,7 @@ import com.qyan.aznews.ui.PreviewScreen
 import com.qyan.aznews.ui.RogueScreen
 import com.qyan.aznews.ui.TheaterScreen
 import com.qyan.aznews.ui.ToolboxScreen
+import com.qyan.aznews.ui.WeChatGrabScreen
 import com.qyan.aznews.ui.WellnessScreen
 import com.qyan.aznews.ui.theme.AzNewsTheme
 
@@ -51,6 +53,7 @@ class MainActivity : ComponentActivity() {
                 val vm: HomeViewModel = viewModel()
                 val context = LocalContext.current
                 var page by rememberSaveable { mutableStateOf("toolbox") }
+                var adminMode by remember { mutableStateOf(AdminModeStore.isAdmin(context)) }
                 when (page) {
                     "news" -> AppRoot(vm, onLeave = { page = "toolbox" })
                     "wellness" -> WellnessScreen(onBack = { page = "toolbox" })
@@ -59,9 +62,14 @@ class MainActivity : ComponentActivity() {
                     "theater" -> TheaterScreen(onBack = { page = "toolbox" })
                     "hardware" -> HardwareScreen(onBack = { page = "toolbox" })
                     "dev-ai" -> DevAiScreen(onBack = { page = "toolbox" })
+                    "wechat-grab" -> WeChatGrabScreen(onBack = { page = "toolbox" })
                     "chatmock" -> ChatMockScreen(onBack = { page = "toolbox" })
-                    "about" -> AboutScreen(onBack = { page = "toolbox" })
-                    else -> ToolboxScreen { id ->
+                    "about" -> AboutScreen(
+                        adminMode = adminMode,
+                        onAdminModeChange = { adminMode = it },
+                        onBack = { page = "toolbox" },
+                    )
+                    else -> ToolboxScreen(adminMode = adminMode) { id ->
                         when (id) {
                             "news" -> page = "news"
                             "wellness" -> page = "wellness"
@@ -70,6 +78,7 @@ class MainActivity : ComponentActivity() {
                             "theater" -> page = "theater"
                             "hardware" -> page = "hardware"
                             "dev-ai" -> page = "dev-ai"
+                            "wechat-grab" -> page = "wechat-grab"
                             "chatmock" -> page = "chatmock"
                             "about" -> page = "about"
                             "obfuscate" -> context.startActivity(

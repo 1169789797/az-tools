@@ -13,6 +13,50 @@ import java.io.File
 import java.time.format.DateTimeFormatter
 
 object ImageStore {
+    fun saveImageBytes(
+        context: Context,
+        bytes: ByteArray,
+        displayName: String,
+        mimeType: String,
+        albumSubPath: String = "阿Z工具",
+    ): String {
+        val name = sanitizeFileName(displayName, mimeType)
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/$albumSubPath")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: error("系统没有允许写入相册")
+        resolver.openOutputStream(uri)?.use { output ->
+            output.write(bytes)
+        } ?: error("图片写入失败")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        }
+        return name
+    }
+
+    private fun sanitizeFileName(name: String, mimeType: String): String {
+        var cleaned = name.trim().replace(Regex("""[\\/:*?"<>|]"""), "_")
+        if (cleaned.isBlank()) cleaned = "azimg_${System.currentTimeMillis()}"
+        if (!cleaned.contains('.')) {
+            cleaned += when (mimeType) {
+                "image/png" -> ".png"
+                "image/gif" -> ".gif"
+                "image/webp" -> ".webp"
+                else -> ".jpg"
+            }
+        }
+        return cleaned
+    }
+
     fun saveToGallery(context: Context, bitmap: Bitmap, namePrefix: String = "阿Z早报"): String {
         val stamp = Today.snapshot().clock.format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
         val name = "${namePrefix}_$stamp.png"

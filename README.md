@@ -1,10 +1,10 @@
 # 阿Z工具
 
-手机上的名字是「阿Z工具」。现在开放八个功能：每日要闻、每日养生、图片混淆、共产主义, 共同富裕、肉鸽攻略、热门剧场、数码硬件、编码 AI。「聊天模拟」代码仍在，工具箱入口暂时隐藏（见 `Tools.kt`）。以后加功能时，在 `app/src/main/java/com/qyan/aznews/toolbox/Tools.kt` 里加一条，再在 `MainActivity` 里接上打开方式。工具箱底部「关于我们」可查看版本号、构建类型与构建时间（打包时写入 `BuildConfig.BUILD_TIME`）。
+手机上的名字是「阿Z工具」。内置九个工具模块；**默认工具箱展示六个**：每日要闻、图片处理、肉鸽攻略、热门剧场、数码硬件、公众号拉图。**默认隐藏**（管理员模式才显示）：每日养生、共产主义, 共同富裕、编码 AI。「聊天模拟」代码仍在，工具箱入口暂时隐藏（见 `Tools.kt`）。在「关于我们」里 **3 秒内连点「版本号」5 次** 可开关管理员模式（状态写入本机偏好）。以后加功能时，在 `app/src/main/java/com/qyan/aznews/toolbox/Tools.kt` 里加一条，再在 `MainActivity` 里接上打开方式；若需默认隐藏，把 id 加入 `Toolbox.hiddenUnlessAdmin`。工具箱底部「关于我们」可查看版本号、构建类型与构建时间（打包时写入 `BuildConfig.BUILD_TIME`）。
 
 **App 版本**：单一来源为仓库根目录 [`version.json`](version.json)（`version` 展示名、`versionCode` 内部递增号）。`app/build.gradle.kts` 打包时读取该文件。跑 [`run.sh`](run.sh) 打安装包前会自动 `versionCode + 1` 并同步 `app/src/main/assets/www/version.json`；[`run_debug.sh`](run_debug.sh) / 日常 `installDebug` **不会**改版本。大版本请手改 `version`（如 `2.0` → `2.1`），小构建号交给 `run.sh`。
 
-网页版「阿Z混淆」在 `web/`，用 GitHub Actions 发布，不打进安装包。App 里的图片混淆仍是 `app/src/main/assets/www/`，两份互不覆盖。
+网页版图片处理在 `web/`（混淆 `index.html`、压缩 `compress.html`），用 GitHub Actions 发布，不打进安装包。App 内为 `app/src/main/assets/www/`（须与 `web/` 同步 `index.html`、`compress.html`、`vendor/`、`version.json`），两份互不自动覆盖。App 里混淆与压缩各用一个 WebView，顶栏切换不整页跳转（`AndroidBridge.switchImageTool`）；浏览器仍走 `index.html` ↔ `compress.html` 链接。
 
 在项目根目录执行。Windows 用 `gradlew.bat`，不要依赖系统里有没有装 Gradle。
 
@@ -76,6 +76,14 @@
 - 界面：`ui/DevAiScreen.kt`
 
 增删文章时同步改 `devai/Catalog.kt` 里的文档条目即可。
+
+## 公众号拉图
+
+工具箱里的「公众号拉图」。粘贴文章链接（可多行）→ **抓取预览** → 勾选要留的图 → **保存选中**。相册路径为 `Pictures/阿Z工具/公众号/yyyy-MM-dd/`（按上海时区当天日期分文件夹）。逻辑来自 `algorithm/node/公众号Doro表情页面/getDoroEmoji.js`，App 内 Kotlin + OkHttp，不增加大型原生依赖。
+
+- 解析：`app/src/main/java/com/qyan/aznews/wechat/WeChatArticleImageParser.kt`（`src` + `data-src`）
+- 抓取：`wechat/WeChatImageGrabber.kt`
+- 界面：`ui/WeChatGrabScreen.kt`
 
 ## 网页（阿Z混淆）
 
