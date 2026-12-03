@@ -63,7 +63,7 @@ object Toolbox {
         Tool(
             id = "dev-ai",
             title = "编码 AI",
-            summary = "编程 AI 套餐对比、自用记录与选购笔记（海外为主，表格可横滑）。",
+            summary = "编程 AI 海内外套餐对比、自用记录与 $30 额度选型（表格可横滑）。",
             iconRes = R.drawable.tool_dev_ai,
         ),
         Tool(

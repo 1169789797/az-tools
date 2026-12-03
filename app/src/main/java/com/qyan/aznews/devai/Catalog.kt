@@ -38,7 +38,7 @@ object DevAiCatalog {
         HardwareCategory(
             id = "compare",
             title = "选购对比",
-            summary = "海外套餐横评、搭配策略；不含国产。",
+            summary = "海内外套餐横评、$30 额度选型与搭配策略。",
             groups = listOf(
                 HardwareGroup(
                     title = "目录",
@@ -49,7 +49,14 @@ object DevAiCatalog {
                 HardwareGroup(
                     title = "对比表",
                     docs = listOf(
-                        doc("compare-overview", "套餐总览", "对比/套餐总览.md"),
+                        doc("compare-overview", "套餐总览（海外）", "对比/套餐总览.md"),
+                        doc("compare-cn", "国产套餐总览", "对比/国产套餐.md", "TRAE/Qoder/Comate 等"),
+                        doc(
+                            "compare-budget30",
+                            "30 美元月额度选型",
+                            "对比/30美元月额度选型.md",
+                            "公司报销上限对照",
+                        ),
                         doc("compare-overseas", "海外备选简表", "对比/海外备选.md"),
                     ),
                 ),
