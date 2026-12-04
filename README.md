@@ -79,9 +79,9 @@
 
 ## 公众号拉图
 
-工具箱里的「公众号拉图」。粘贴文章链接（可多行）→ **抓取预览** → 勾选要留的图 → **保存选中**。相册路径为 `Pictures/阿Z工具/公众号/yyyy-MM-dd/`（按上海时区当天日期分文件夹）。逻辑来自 `algorithm/node/公众号Doro表情页面/getDoroEmoji.js`，App 内 Kotlin + OkHttp，不增加大型原生依赖。
+工具箱里的「公众号拉图」。粘贴文章链接（支持微信分享全文）→ **获取预览**（边下边显）→ 点图勾选 → **保存已选**。相册路径为 `Pictures/阿Z工具/公众号/yyyy-MM-dd/`。逻辑来自 `algorithm/node/公众号Doro表情页面/getDoroEmoji.js`，App 内 Kotlin + OkHttp。
 
-- 解析：`app/src/main/java/com/qyan/aznews/wechat/WeChatArticleImageParser.kt`（`src` + `data-src`）
+- 解析：`app/src/main/java/com/qyan/aznews/wechat/WeChatArticleImageParser.kt`（优先 `data-src`）
 - 抓取：`wechat/WeChatImageGrabber.kt`
 - 界面：`ui/WeChatGrabScreen.kt`
 

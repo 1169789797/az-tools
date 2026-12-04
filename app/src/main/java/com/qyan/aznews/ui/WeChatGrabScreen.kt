@@ -1,12 +1,20 @@
 package com.qyan.aznews.ui
 
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.os.Build
+import android.widget.ImageView
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,28 +23,29 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,16 +57,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qyan.aznews.ui.theme.AzCardShape
-import com.qyan.aznews.ui.theme.AzThumbShape
 import com.qyan.aznews.ui.theme.Card
 import com.qyan.aznews.ui.theme.Ink
 import com.qyan.aznews.ui.theme.Line
@@ -65,15 +76,19 @@ import com.qyan.aznews.ui.theme.Mute
 import com.qyan.aznews.ui.theme.Paper
 import com.qyan.aznews.ui.theme.Red
 import com.qyan.aznews.wechat.WeChatImageGrabber
+import java.io.File
 
 @Composable
 fun WeChatGrabScreen(onBack: () -> Unit) {
     val vm: WeChatGrabViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var urlText by rememberSaveable { mutableStateOf("") }
+    var logsExpanded by rememberSaveable { mutableStateOf(false) }
     val busy = state.running || state.saving
     val selectedCount = state.previewItems.count { it.selected }
-    val hasPreview = state.previewItems.isNotEmpty()
+    val totalCount = state.previewItems.size
+    val hasPreview = totalCount > 0
     BackHandler(onBack = onBack)
 
     Column(
@@ -81,39 +96,44 @@ fun WeChatGrabScreen(onBack: () -> Unit) {
             .fillMaxSize()
             .background(Paper)
             .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp),
+            .navigationBarsPadding(),
     ) {
-        Column(
-            Modifier
-                .then(if (hasPreview) Modifier else Modifier.verticalScroll(rememberScrollState())),
-        ) {
+        // 顶部：返回 + 标题（固定）
+        Column(Modifier.padding(horizontal = 16.dp)) {
             TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回工具箱", tint = Red, modifier = Modifier.size(18.dp))
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "返回工具箱",
+                    tint = Red,
+                    modifier = Modifier.size(18.dp),
+                )
                 Spacer(Modifier.width(4.dp))
                 Text("工具箱", color = Red, fontSize = 14.sp)
             }
             Text("公众号拉图", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
-                buildString {
-                    append("粘贴文章链接 → 抓取预览 → 勾选后保存。相册路径：Pictures/")
-                    append(state.saveAlbumPath ?: WeChatImageGrabber.albumSubPathForToday())
-                    append("（按当天日期分文件夹）。")
-                },
+                "粘贴链接 → 获取预览 → 点图勾选 → 保存到相册",
                 color = Mute,
                 fontSize = 13.sp,
-                lineHeight = 19.sp,
+                lineHeight = 18.sp,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
+
             OutlinedTextField(
                 value = urlText,
                 onValueChange = { urlText = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (hasPreview) 88.dp else 120.dp),
+                    .heightIn(min = 88.dp, max = 120.dp),
                 enabled = !busy,
-                placeholder = { Text("每行一个链接\nhttps://mp.weixin.qq.com/s/…", color = Mute, fontSize = 14.sp) },
+                placeholder = {
+                    Text(
+                        "粘贴公众号链接或微信分享全文\nhttps://mp.weixin.qq.com/s/…",
+                        color = Mute,
+                        fontSize = 14.sp,
+                    )
+                },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Red,
                     unfocusedBorderColor = Line,
@@ -123,7 +143,22 @@ fun WeChatGrabScreen(onBack: () -> Unit) {
                 shape = AzCardShape,
             )
             Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clip = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                        if (clip.isNotBlank()) urlText = clip
+                    },
+                    enabled = !busy,
+                ) {
+                    Text("粘贴")
+                }
                 Button(
                     onClick = { vm.fetchPreview(urlText) },
                     enabled = !busy && urlText.trim().isNotEmpty(),
@@ -131,153 +166,318 @@ fun WeChatGrabScreen(onBack: () -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = Red),
                 ) {
                     if (state.running) {
-                        CircularProgressIndicator(Modifier.size(18.dp), color = Paper, strokeWidth = 2.dp)
+                        CircularProgressIndicator(
+                            Modifier.size(18.dp),
+                            color = Paper,
+                            strokeWidth = 2.dp,
+                        )
                         Spacer(Modifier.width(8.dp))
-                        Text("抓取中…")
+                        Text("获取中…")
                     } else {
-                        Text(if (hasPreview) "重新抓取" else "抓取预览")
+                        Text(if (hasPreview) "重新获取" else "获取预览")
                     }
                 }
-                OutlinedButton(
-                    onClick = { vm.cancel() },
-                    enabled = busy,
-                    modifier = Modifier.weight(0.6f),
-                ) {
-                    Text("取消")
+                if (busy) {
+                    OutlinedButton(onClick = { vm.cancel() }) {
+                        Text("取消")
+                    }
                 }
             }
-            if (!hasPreview && state.logs.isNotEmpty()) {
-                Spacer(Modifier.height(14.dp))
-                LogBlock(state.logs, busy) { vm.clearLogs() }
+
+            if (state.status.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    state.status,
+                    color = if (state.lastSummary != null) Red else Mute,
+                    fontSize = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            if (!hasPreview) Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(8.dp))
         }
 
-        if (hasPreview) {
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+        // 中部：可滚动区域（空态说明 / 预览网格）
+        if (!hasPreview && !state.running) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
             ) {
-                Text(
-                    "预览（已选 $selectedCount / ${state.previewItems.size}）",
-                    color = Ink,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
+                EmptyHint(
+                    albumPath = state.saveAlbumPath ?: WeChatImageGrabber.albumSubPathForToday(),
                 )
-                Row {
-                    TextButton(onClick = { vm.setAllSelected(true) }, enabled = !busy) {
-                        Text("全选", color = Red, fontSize = 13.sp)
-                    }
-                    TextButton(onClick = { vm.setAllSelected(false) }, enabled = !busy) {
-                        Text("全不选", color = Mute, fontSize = 13.sp)
-                    }
-                    TextButton(onClick = { vm.clearPreview() }, enabled = !busy) {
-                        Text("清空", color = Mute, fontSize = 13.sp)
-                    }
+                if (state.logs.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    LogsSection(
+                        logs = state.logs,
+                        expanded = logsExpanded,
+                        onToggle = { logsExpanded = !logsExpanded },
+                        onClear = { vm.clearLogs() },
+                        busy = busy,
+                    )
                 }
+                Spacer(Modifier.height(24.dp))
             }
+        } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = 8.dp),
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (hasPreview) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        PreviewToolbar(
+                            selectedCount = selectedCount,
+                            totalCount = totalCount,
+                            busy = busy,
+                            onSelectAll = { vm.setAllSelected(true) },
+                            onSelectNone = { vm.setAllSelected(false) },
+                            onClear = { vm.clearPreview() },
+                        )
+                    }
+                }
                 items(state.previewItems, key = { it.item.id }) { row ->
-                    PreviewGridItem(
+                    PreviewTile(
                         row = row,
                         enabled = !busy,
                         onToggle = { vm.toggleSelect(row.item.id) },
                     )
                 }
-            }
-            Button(
-                onClick = { vm.saveSelected() },
-                enabled = !busy && selectedCount > 0,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Red),
-            ) {
-                if (state.saving) {
-                    CircularProgressIndicator(Modifier.size(18.dp), color = Paper, strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
+                if (state.running && !hasPreview) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 32.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator(Modifier.size(28.dp), color = Red, strokeWidth = 3.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text("正在下载图片…", color = Mute, fontSize = 14.sp)
+                        }
+                    }
                 }
-                Text(
-                    if (state.saving) "保存中…" else "保存选中（$selectedCount）",
-                    fontSize = 16.sp,
-                )
+                if (state.logs.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        LogsSection(
+                            logs = state.logs,
+                            expanded = logsExpanded,
+                            onToggle = { logsExpanded = !logsExpanded },
+                            onClear = { vm.clearLogs() },
+                            busy = busy,
+                        )
+                    }
+                }
             }
-            if (state.logs.isNotEmpty()) {
-                LogBlock(state.logs.takeLast(12), busy) { vm.clearLogs() }
+        }
+
+        // 底部：保存栏（有预览时固定贴底）
+        if (hasPreview) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Paper)
+                    .border(width = 1.dp, color = Line)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    "相册：Pictures/${state.saveAlbumPath ?: WeChatImageGrabber.albumSubPathForToday()}",
+                    color = Mute,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = { vm.saveSelected() },
+                    enabled = !busy && selectedCount > 0,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Red),
+                ) {
+                    if (state.saving) {
+                        CircularProgressIndicator(
+                            Modifier.size(18.dp),
+                            color = Paper,
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("保存中…")
+                    } else {
+                        Text("保存已选（$selectedCount / $totalCount）", fontSize = 16.sp)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun PreviewGridItem(
+private fun EmptyHint(albumPath: String) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, Line, AzCardShape)
+            .background(Card, AzCardShape)
+            .padding(16.dp),
+    ) {
+        Text("怎么用", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("1. 粘贴公众号文章链接（或点右侧粘贴图标）", color = Mute, fontSize = 13.sp, lineHeight = 20.sp)
+        Text("2. 点「获取预览」，图会一张张出现", color = Mute, fontSize = 13.sp, lineHeight = 20.sp)
+        Text("3. 点图片可勾选 / 取消，再保存到相册", color = Mute, fontSize = 13.sp, lineHeight = 20.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("保存位置：Pictures/$albumPath", color = Mute, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun PreviewToolbar(
+    selectedCount: Int,
+    totalCount: Int,
+    busy: Boolean,
+    onSelectAll: () -> Unit,
+    onSelectNone: () -> Unit,
+    onClear: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            "已选 $selectedCount / $totalCount",
+            color = Ink,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 15.sp,
+        )
+        Row {
+            TextButton(onClick = onSelectAll, enabled = !busy) {
+                Text("全选", color = Red, fontSize = 13.sp)
+            }
+            TextButton(onClick = onSelectNone, enabled = !busy) {
+                Text("全不选", color = Mute, fontSize = 13.sp)
+            }
+            TextButton(onClick = onClear, enabled = !busy) {
+                Text("清空", color = Mute, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewTile(
     row: WeChatPreviewUiItem,
     enabled: Boolean,
     onToggle: () -> Unit,
 ) {
-    Surface(
-        color = Card,
-        shape = AzCardShape,
-        modifier = Modifier
+    // 整卡单一点击：避免 Checkbox 与卡片双重 toggle 抵消
+    Box(
+        Modifier
             .fillMaxWidth()
-            .border(1.dp, if (row.selected) Red else Line, AzCardShape)
+            .aspectRatio(1f)
             .clip(AzCardShape)
-            .clickable(enabled = enabled) { onToggle() },
+            .border(2.dp, if (row.selected) Red else Line, AzCardShape)
+            .clickable(enabled = enabled, onClick = onToggle),
     ) {
-        Column(Modifier.padding(6.dp)) {
-            BoxWithCheckbox(row.selected, enabled, onToggle)
-            WeChatThumb(
-                bytes = row.item.bytes,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(AzThumbShape),
-            )
-            Text(
-                row.item.fileName,
-                color = Mute,
-                fontSize = 9.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                lineHeight = 12.sp,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+        WeChatThumb(
+            cacheFile = row.item.localCacheFile,
+            mimeType = row.item.mimeType,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(6.dp)
+                .size(22.dp)
+                .background(
+                    if (row.selected) Red else Color(0x99000000),
+                    CircleShape,
+                )
+                .border(1.5.dp, Color.White, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (row.selected) {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = "已选",
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun BoxWithCheckbox(
-    checked: Boolean,
-    enabled: Boolean,
-    onToggle: () -> Unit,
+private fun WeChatThumb(
+    cacheFile: File,
+    mimeType: String,
+    modifier: Modifier = Modifier,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = { onToggle() },
-            enabled = enabled,
-            modifier = Modifier.size(32.dp),
-            colors = CheckboxDefaults.colors(checkedColor = Red),
-        )
+    val animated = remember(cacheFile.absolutePath, mimeType) {
+        isAnimatedPreview(cacheFile, mimeType)
+    }
+    if (animated) {
+        AnimatedFileThumb(cacheFile = cacheFile, modifier = modifier.background(Line))
+    } else {
+        StaticFileThumb(cacheFile = cacheFile, modifier = modifier)
     }
 }
 
+/** GIF / 动图用系统 AnimatedImageDrawable 播放；滑出列表时停止，避免后台烧 CPU。 */
 @Composable
-private fun WeChatThumb(bytes: ByteArray, modifier: Modifier = Modifier) {
-    val bitmap = remember(bytes) {
-        runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
+private fun AnimatedFileThumb(cacheFile: File, modifier: Modifier = Modifier) {
+    AndroidView(
+        modifier = modifier,
+        factory = { context ->
+            ImageView(context).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                adjustViewBounds = false
+            }
+        },
+        update = { imageView ->
+            if (imageView.tag == cacheFile.absolutePath &&
+                imageView.drawable is AnimatedImageDrawable
+            ) {
+                (imageView.drawable as AnimatedImageDrawable).start()
+                return@AndroidView
+            }
+            imageView.tag = cacheFile.absolutePath
+            val drawable = runCatching { decodeAnimatedDrawable(cacheFile) }.getOrNull()
+            if (drawable != null) {
+                imageView.setImageDrawable(drawable)
+                if (drawable is AnimatedImageDrawable) {
+                    drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                    drawable.start()
+                }
+            } else {
+                // 解码失败时退回静态首帧
+                val bmp = decodeStaticThumb(cacheFile)
+                if (bmp != null) imageView.setImageBitmap(bmp)
+                else imageView.setImageDrawable(null)
+            }
+        },
+        onRelease = { imageView ->
+            (imageView.drawable as? AnimatedImageDrawable)?.stop()
+            imageView.setImageDrawable(null)
+            imageView.tag = null
+        },
+    )
+}
+
+@Composable
+private fun StaticFileThumb(cacheFile: File, modifier: Modifier = Modifier) {
+    val bitmap = remember(cacheFile.absolutePath, cacheFile.lastModified()) {
+        decodeStaticThumb(cacheFile)
     }
     if (bitmap != null) {
         Image(
@@ -287,39 +487,107 @@ private fun WeChatThumb(bytes: ByteArray, modifier: Modifier = Modifier) {
             modifier = modifier.background(Line),
         )
     } else {
-        Column(
-            modifier
-                .background(Line),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Box(
+            modifier.background(Line),
+            contentAlignment = Alignment.Center,
         ) {
-            Text("GIF", color = Mute, fontSize = 12.sp)
+            Text("图", color = Mute, fontSize = 12.sp)
         }
     }
 }
 
-@Composable
-private fun LogBlock(logs: List<String>, busy: Boolean, onClear: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("日志", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        TextButton(onClick = onClear, enabled = !busy) {
-            Text("清空", color = Mute, fontSize = 13.sp)
+private fun isAnimatedPreview(file: File, mimeType: String): Boolean {
+    if (mimeType.contains("gif", ignoreCase = true)) return true
+    if (file.extension.equals("gif", ignoreCase = true)) return true
+    return runCatching {
+        file.inputStream().use { input ->
+            val header = ByteArray(6)
+            if (input.read(header) < 6) return@use false
+            val sig = String(header, Charsets.US_ASCII)
+            sig == "GIF87a" || sig == "GIF89a"
         }
+    }.getOrDefault(false)
+}
+
+private fun decodeAnimatedDrawable(file: File): android.graphics.drawable.Drawable? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+        // API 26–27：ImageDecoder 不可用，退回首帧
+        return null
     }
+    val source = ImageDecoder.createSource(file)
+    return ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
+        val maxSide = maxOf(info.size.width, info.size.height).coerceAtLeast(1)
+        // 缩略图不必原分辨率，减轻列表里多 GIF 同时播的压力
+        val sample = when {
+            maxSide >= 1600 -> 4
+            maxSide >= 800 -> 2
+            else -> 1
+        }
+        if (sample > 1) decoder.setTargetSampleSize(sample)
+        decoder.isMutableRequired = false
+    }
+}
+
+private fun decodeStaticThumb(file: File): android.graphics.Bitmap? {
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val sample = when {
+            bounds.outWidth >= 1600 || bounds.outHeight >= 1600 -> 8
+            bounds.outWidth >= 800 || bounds.outHeight >= 800 -> 4
+            else -> 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        BitmapFactory.decodeFile(file.absolutePath, opts)
+    }.getOrNull()
+}
+
+@Composable
+private fun LogsSection(
+    logs: List<String>,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onClear: () -> Unit,
+    busy: Boolean,
+) {
     Column(
         Modifier
             .fillMaxWidth()
             .border(1.dp, Line, AzCardShape)
             .background(Card, AzCardShape)
-            .padding(10.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
-        logs.forEach { line ->
-            Text(line, color = Ink, fontSize = 11.sp, lineHeight = 16.sp)
-            Spacer(Modifier.height(3.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onToggle, contentPadding = PaddingValues(0.dp)) {
+                Text(
+                    if (expanded) "收起详情 ▴" else "过程详情 ▾（${logs.size}）",
+                    color = Mute,
+                    fontSize = 13.sp,
+                )
+            }
+            if (expanded) {
+                TextButton(onClick = onClear, enabled = !busy, contentPadding = PaddingValues(0.dp)) {
+                    Text("清空", color = Mute, fontSize = 12.sp)
+                }
+            }
+        }
+        AnimatedVisibility(visible = expanded) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 160.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 6.dp),
+            ) {
+                logs.takeLast(40).forEach { line ->
+                    Text(line, color = Ink, fontSize = 11.sp, lineHeight = 15.sp)
+                    Spacer(Modifier.height(2.dp))
+                }
+            }
         }
     }
 }

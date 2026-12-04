@@ -69,7 +69,7 @@ object Toolbox {
         Tool(
             id = "wechat-grab",
             title = "公众号拉图",
-            summary = "粘贴文章链接，批量保存正文图片到相册，不上传云端。",
+            summary = "粘贴文章链接，预览勾选后保存到相册，不上传云端。",
             iconRes = R.drawable.tool_wechat_grab,
         ),
         // 暂时不开放：聊天模拟（实现仍在，恢复时取消注释并确认 MainActivity 路由）
