@@ -14,10 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -34,8 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -62,6 +56,10 @@ import com.qyan.aznews.poster.PosterHeaderStyle
 import com.qyan.aznews.poster.PosterPalettes
 import com.qyan.aznews.poster.Today
 import com.qyan.aznews.section.InfoSection
+import com.qyan.aznews.ui.components.AzPageHint
+import com.qyan.aznews.ui.components.AzSectionLabel
+import com.qyan.aznews.ui.components.AzSwitch
+import com.qyan.aznews.ui.components.AzTopBar
 import com.qyan.aznews.ui.theme.AzButtonShape
 import com.qyan.aznews.ui.theme.AzCardShape
 import com.qyan.aznews.ui.theme.Card
@@ -87,26 +85,10 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "返回工具箱",
-                    tint = accent,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text("工具箱", color = accent, fontSize = 14.sp)
-            }
-            Text("每日要闻", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "勾选想看的板块，生成一张可以保存和分享的资讯图。",
-                color = Mute,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-            )
-            Spacer(Modifier.height(14.dp))
-            Text("顶区版式", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            AzTopBar(title = "每日要闻", onBack = onBack, accent = accent)
+            AzPageHint("勾选想看的板块，生成一张可以保存和分享的资讯图。")
+            Spacer(Modifier.height(4.dp))
+            AzSectionLabel("顶区版式")
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PosterHeaderStyle.entries.forEach { style ->
@@ -153,7 +135,7 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
                 )
             }
             Spacer(Modifier.height(30.dp))
-            Text("板块", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            AzSectionLabel("板块")
             Spacer(Modifier.height(10.dp))
             vm.sections.forEach { section ->
                 SectionCard(
@@ -186,7 +168,7 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
                 lineHeight = 18.sp,
             )
             Spacer(Modifier.height(18.dp))
-            Text("生成设置", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            AzSectionLabel("生成设置")
             Spacer(Modifier.height(8.dp))
             Surface(
                 color = Card,
@@ -224,7 +206,7 @@ fun HomeScreen(vm: HomeViewModel, onBack: () -> Unit, modifier: Modifier = Modif
                             Spacer(Modifier.height(2.dp))
                             Text("生成图最下方附加免责与说明，默认关闭。", color = Mute, fontSize = 12.sp, lineHeight = 18.sp)
                         }
-                        CompactSwitch(
+                        AzSwitch(
                             checked = state.selection.posterDisclaimerEnabled,
                             onCheckedChange = { vm.setPosterDisclaimerEnabled(it) },
                             accent = accent,
@@ -323,7 +305,7 @@ private fun SectionCard(
                         lineHeight = 18.sp,
                     )
                 }
-                CompactSwitch(
+                AzSwitch(
                     checked = enabled,
                     onCheckedChange = { onToggle() },
                     accent = accent,
@@ -448,24 +430,6 @@ private fun OptionChips(
             )
         }
     }
-}
-
-@Composable
-private fun CompactSwitch(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    accent: Color,
-) {
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        modifier = Modifier.scale(0.82f),
-        colors = SwitchDefaults.colors(
-            checkedTrackColor = accent,
-            checkedThumbColor = Color.White,
-            checkedBorderColor = accent,
-        ),
-    )
 }
 
 @Composable

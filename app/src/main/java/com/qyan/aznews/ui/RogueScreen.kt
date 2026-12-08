@@ -5,7 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,12 +17,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,6 +31,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.qyan.aznews.ui.components.AzPageHint
+import com.qyan.aznews.ui.components.AzTopBar
+import com.qyan.aznews.ui.components.AzType
 import com.qyan.aznews.rogue.EndingGuide
 import com.qyan.aznews.rogue.RogueEnding
 import com.qyan.aznews.rogue.RogueTheme
@@ -116,15 +114,8 @@ private fun ThemeList(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        BackLink("工具箱", onBack)
-        Text("肉鸽攻略", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "集成战略主题一览。可先看主题对照，再进机制与结局攻略。",
-            color = Mute,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-        )
+        AzTopBar(title = "肉鸽攻略", onBack = onBack)
+        AzPageHint("集成战略主题一览。可先看主题对照，再进机制与结局攻略。")
         Spacer(Modifier.height(16.dp))
         Surface(
             color = Card,
@@ -221,15 +212,8 @@ private fun ThemeCompare(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        BackLink("主题列表", onBack)
-        Text("主题对照", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "截至目前上线的集成战略主题，按上线顺序排列。点卡片可进入该主题详情。",
-            color = Mute,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-        )
+        AzTopBar(title = "主题对照", onBack = onBack)
+        AzPageHint("截至目前上线的集成战略主题，按上线顺序排列。点卡片可进入该主题详情。")
         Spacer(Modifier.height(18.dp))
         RogueThemes.byOrder.forEach { theme ->
             Surface(
@@ -297,13 +281,11 @@ private fun ThemeHub(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        BackLink("主题列表", onBack)
+        AzTopBar(title = "#${theme.order}  ${theme.shortName}", onBack = onBack)
         if (theme.isCurrent) {
-            Text("当前主题", color = Red, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("当前主题", color = Red, fontSize = AzType.body, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
         }
-        Text("#${theme.order}  ${theme.shortName}", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(4.dp))
         Text(theme.fullName, color = Mute, fontSize = 14.sp)
         Spacer(Modifier.height(2.dp))
         Text(theme.nickname, color = Mute, fontSize = 13.sp)
@@ -378,11 +360,13 @@ private fun EndingDetail(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        BackLink(theme.shortName, onBack)
-        Text(theme.fullName, color = Mute, fontSize = 13.sp)
-        Spacer(Modifier.height(4.dp))
-        Text(ending.name, color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(18.dp))
+        AzTopBar(title = ending.name, onBack = onBack)
+        Text(
+            theme.fullName,
+            color = Mute,
+            fontSize = AzType.body,
+            modifier = Modifier.padding(bottom = 14.dp),
+        )
 
         SectionTitle("解锁步骤")
         BulletBlock(ending.unlockSteps)
@@ -441,20 +425,6 @@ private fun BulletBlock(items: List<String>) {
             Spacer(Modifier.width(8.dp))
             Text(item, color = Ink, fontSize = 15.sp, lineHeight = 24.sp, modifier = Modifier.weight(1f))
         }
-    }
-}
-
-@Composable
-private fun BackLink(label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, contentPadding = PaddingValues(0.dp)) {
-        Icon(
-            Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = "返回$label",
-            tint = Red,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(label, color = Red, fontSize = 14.sp)
     }
 }
 

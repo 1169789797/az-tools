@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qyan.aznews.toolbox.Toolbox
+import com.qyan.aznews.ui.components.AzType
 import com.qyan.aznews.ui.theme.AzCardShape
 import com.qyan.aznews.ui.theme.AzThumbShape
 import com.qyan.aznews.ui.theme.Card
@@ -51,12 +52,13 @@ fun ToolboxScreen(adminMode: Boolean, onOpen: (String) -> Unit) {
             .padding(horizontal = 16.dp),
     ) {
         Spacer(Modifier.height(20.dp))
-        Text("阿Z工具", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("阿Z工具", color = Ink, fontSize = AzType.homeBrand, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(
             if (adminMode) "管理员模式：已显示全部工具。" else "常用的小工具放在一起，后面还可以继续加。",
             color = Mute,
-            fontSize = 14.sp,
+            fontSize = AzType.body,
+            lineHeight = 18.sp,
         )
         Spacer(Modifier.height(20.dp))
         tools.forEach { tool ->
@@ -71,7 +73,7 @@ fun ToolboxScreen(adminMode: Boolean, onOpen: (String) -> Unit) {
                     .clickable { onOpen(tool.id) },
             ) {
                 Row(
-                    Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                    Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Image(
@@ -79,13 +81,13 @@ fun ToolboxScreen(adminMode: Boolean, onOpen: (String) -> Unit) {
                         contentDescription = tool.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(44.dp)
                             .clip(AzThumbShape),
                     )
                     Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                        Text(tool.title, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text(tool.title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(4.dp))
-                        Text(tool.summary, color = Mute, fontSize = 13.sp, lineHeight = 18.sp)
+                        Text(tool.summary, color = Mute, fontSize = AzType.caption, lineHeight = 17.sp)
                     }
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -100,7 +102,7 @@ fun ToolboxScreen(adminMode: Boolean, onOpen: (String) -> Unit) {
             onClick = { onOpen("about") },
             modifier = Modifier.align(Alignment.CenterHorizontally),
         ) {
-            Text("关于我们", color = Red, fontSize = 14.sp)
+            Text("关于我们", color = Red, fontSize = AzType.section)
         }
         Spacer(Modifier.height(20.dp))
     }

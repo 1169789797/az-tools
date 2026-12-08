@@ -60,6 +60,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qyan.aznews.poster.Today
+import com.qyan.aznews.ui.components.AzPageHint
+import com.qyan.aznews.ui.components.AzTopBar
 import com.qyan.aznews.ui.theme.AzButtonShape
 import com.qyan.aznews.ui.theme.AzCardShape
 import com.qyan.aznews.ui.theme.AzCardShapeLarge
@@ -118,24 +120,8 @@ private fun WellnessEditor(vm: WellnessViewModel, state: WellnessUiState, onBack
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "返回工具箱",
-                    tint = Red,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text("工具箱", color = Red, fontSize = 14.sp)
-            }
-            Text("每日养生", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "按广东、广西的时令，生成一张可以保存和分享的养生图。",
-                color = Mute,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-            )
+            AzTopBar(title = "每日养生", onBack = onBack)
+            AzPageHint("按广东、广西的时令，生成一张可以保存和分享的养生图。")
             Spacer(Modifier.height(16.dp))
             Surface(
                 color = Color(0xFFF3F8F2),

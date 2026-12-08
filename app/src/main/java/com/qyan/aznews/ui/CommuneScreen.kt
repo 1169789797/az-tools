@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,15 +22,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,6 +39,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qyan.aznews.commune.CommuneChapters
+import com.qyan.aznews.ui.components.AzPageHint
+import com.qyan.aznews.ui.components.AzTopBar
+import com.qyan.aznews.ui.components.AzType
 import com.qyan.aznews.ui.theme.AzCardShape
 import com.qyan.aznews.ui.theme.AzCardShapeMedium
 import com.qyan.aznews.ui.theme.Card
@@ -91,19 +89,8 @@ private fun ChapterList(lastRead: Int, onBack: () -> Unit, onOpen: (Int) -> Unit
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回工具箱", tint = Red, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("工具箱", color = Red, fontSize = 14.sp)
-        }
-        Text("共产主义, 共同富裕", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "从零开始，按下面的顺序读。先把词讲明白，每一篇末尾留原句。",
-            color = Mute,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-        )
+        AzTopBar(title = "共产主义, 共同富裕", onBack = onBack)
+        AzPageHint("从零开始，按下面的顺序读。先把词讲明白，每一篇末尾留原句。")
         Spacer(Modifier.height(18.dp))
         CommuneChapters.all.forEachIndexed { index, chapter ->
             Surface(
@@ -157,15 +144,13 @@ private fun ChapterReader(index: Int, onBack: () -> Unit, onOpen: (Int) -> Unit)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回目录", tint = Red, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("目录", color = Red, fontSize = 14.sp)
-            }
-            Text("第 ${index + 1} 篇  ·  共 $total 篇", color = Mute, fontSize = 13.sp)
-            Spacer(Modifier.height(6.dp))
-            Text(chapter.title, color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(16.dp))
+            AzTopBar(title = chapter.title, onBack = onBack)
+            Text(
+                "第 ${index + 1} 篇  ·  共 $total 篇",
+                color = Mute,
+                fontSize = AzType.body,
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
             chapter.paragraphs.forEach { paragraph ->
                 Text(paragraph, color = Ink, fontSize = 16.sp, lineHeight = 26.sp)
                 Spacer(Modifier.height(12.dp))

@@ -62,6 +62,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qyan.aznews.poster.Today
+import com.qyan.aznews.ui.components.AzPageHint
+import com.qyan.aznews.ui.components.AzTopBar
 import com.qyan.aznews.theater.TheaterCatalog
 import com.qyan.aznews.ui.theme.AzButtonShape
 import com.qyan.aznews.ui.theme.AzCardShape
@@ -120,23 +122,9 @@ private fun TheaterEditor(vm: TheaterViewModel, state: TheaterUiState, onBack: (
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "返回工具箱",
-                    tint = Red,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text("工具箱", color = Red, fontSize = 14.sp)
-            }
-            Text("热门剧场", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Text(
+            AzTopBar(title = "热门剧场", onBack = onBack)
+            AzPageHint(
                 "${ym.year}年${ym.monthValue}月片单：电视剧、番剧、短视频、沙雕动画、电影与综艺，每类 3～5 条，可勾选后生图。",
-                color = Mute,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
             )
             Spacer(Modifier.height(12.dp))
             FlowRow(

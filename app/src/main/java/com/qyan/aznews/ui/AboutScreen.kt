@@ -6,7 +6,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,19 +13,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +39,10 @@ import androidx.compose.ui.unit.sp
 import com.qyan.aznews.BuildConfig
 import com.qyan.aznews.toolbox.AdminModeStore
 import com.qyan.aznews.toolbox.Toolbox
+import com.qyan.aznews.ui.components.AzPageHint
+import com.qyan.aznews.ui.components.AzSectionLabel
+import com.qyan.aznews.ui.components.AzTopBar
+import com.qyan.aznews.ui.components.AzType
 import com.qyan.aznews.ui.theme.AzCardShape
 import kotlinx.coroutines.launch
 import com.qyan.aznews.ui.theme.Card
@@ -136,24 +134,8 @@ fun AboutScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "返回工具箱",
-                tint = Red,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(4.dp))
-            Text("工具箱", color = Red, fontSize = 14.sp)
-        }
-        Text("关于我们", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "阿Z工具的版本与构建信息。",
-            color = Mute,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-        )
+        AzTopBar(title = "关于我们", onBack = onBack)
+        AzPageHint("阿Z工具的版本与构建信息。")
         Spacer(Modifier.height(20.dp))
         Surface(
             color = Card,
@@ -186,7 +168,7 @@ fun AboutScreen(
                 .border(1.dp, Line, AzCardShape),
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                Text("内置工具", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                AzSectionLabel("内置工具")
                 Spacer(Modifier.height(10.dp))
                 if (showAdminBadge) {
                     Text("管理员模式", color = Red, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -205,7 +187,7 @@ fun AboutScreen(
         Text(
             "构建时间在每次打包时写入，便于对照安装包是否为最新构建。",
             color = Mute,
-            fontSize = 12.sp,
+            fontSize = AzType.caption,
             lineHeight = 18.sp,
         )
         Spacer(Modifier.height(28.dp))
@@ -253,7 +235,7 @@ private fun AboutRow(
         Text(
             label,
             color = Mute,
-            fontSize = 13.sp,
+            fontSize = AzType.body,
             modifier = Modifier.width(88.dp),
         )
         Column(
@@ -270,7 +252,7 @@ private fun AboutRow(
             Text(
                 value,
                 color = Ink,
-                fontSize = 14.sp,
+                fontSize = AzType.section,
                 fontWeight = FontWeight.Medium,
                 lineHeight = 20.sp,
             )
@@ -278,7 +260,7 @@ private fun AboutRow(
                 Text(
                     subtitle,
                     color = Mute,
-                    fontSize = 12.sp,
+                    fontSize = AzType.caption,
                     lineHeight = 18.sp,
                 )
             }

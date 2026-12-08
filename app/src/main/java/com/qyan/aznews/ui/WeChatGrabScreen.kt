@@ -37,17 +37,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.qyan.aznews.ui.components.AzPageHint
+import com.qyan.aznews.ui.components.AzTopBar
+import com.qyan.aznews.ui.components.AzType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -98,41 +102,39 @@ fun WeChatGrabScreen(onBack: () -> Unit) {
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        // 顶部：返回 + 标题（固定）
         Column(Modifier.padding(horizontal = 16.dp)) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "返回工具箱",
-                    tint = Red,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text("工具箱", color = Red, fontSize = 14.sp)
-            }
-            Text("公众号拉图", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "粘贴链接 → 获取预览 → 点图勾选 → 保存到相册",
-                color = Mute,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-            )
-            Spacer(Modifier.height(10.dp))
+            AzTopBar(title = "公众号拉图", onBack = onBack)
+            AzPageHint("粘贴链接 → 获取预览 → 点图勾选 → 保存到相册")
 
             OutlinedTextField(
                 value = urlText,
                 onValueChange = { urlText = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 88.dp, max = 120.dp),
+                    .heightIn(min = 76.dp, max = 108.dp),
                 enabled = !busy,
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = AzType.body, color = Ink),
                 placeholder = {
                     Text(
-                        "粘贴公众号链接或微信分享全文\nhttps://mp.weixin.qq.com/s/…",
+                        "粘贴公众号链接或微信分享全文",
                         color = Mute,
-                        fontSize = 14.sp,
+                        fontSize = AzType.body,
                     )
+                },
+                trailingIcon = {
+                    if (urlText.isNotEmpty()) {
+                        IconButton(
+                            onClick = { urlText = "" },
+                            enabled = !busy,
+                        ) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "清空",
+                                tint = Mute,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                 },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Red,
@@ -142,11 +144,11 @@ fun WeChatGrabScreen(onBack: () -> Unit) {
                 ),
                 shape = AzCardShape,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
 
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 OutlinedButton(
@@ -156,45 +158,50 @@ fun WeChatGrabScreen(onBack: () -> Unit) {
                         if (clip.isNotBlank()) urlText = clip
                     },
                     enabled = !busy,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 ) {
-                    Text("粘贴")
+                    Text("粘贴", fontSize = AzType.body)
                 }
                 Button(
                     onClick = { vm.fetchPreview(urlText) },
                     enabled = !busy && urlText.trim().isNotEmpty(),
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Red),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     if (state.running) {
                         CircularProgressIndicator(
-                            Modifier.size(18.dp),
+                            Modifier.size(16.dp),
                             color = Paper,
                             strokeWidth = 2.dp,
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text("获取中…")
+                        Spacer(Modifier.width(6.dp))
+                        Text("获取中…", fontSize = AzType.body)
                     } else {
-                        Text(if (hasPreview) "重新获取" else "获取预览")
+                        Text(if (hasPreview) "重新获取" else "获取预览", fontSize = AzType.body)
                     }
                 }
                 if (busy) {
-                    OutlinedButton(onClick = { vm.cancel() }) {
-                        Text("取消")
+                    OutlinedButton(
+                        onClick = { vm.cancel() },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Text("取消", fontSize = AzType.body)
                     }
                 }
             }
 
             if (state.status.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     state.status,
                     color = if (state.lastSummary != null) Red else Mute,
-                    fontSize = 13.sp,
+                    fontSize = AzType.caption,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
         }
 
         // 中部：可滚动区域（空态说明 / 预览网格）
@@ -262,7 +269,7 @@ fun WeChatGrabScreen(onBack: () -> Unit) {
                         ) {
                             CircularProgressIndicator(Modifier.size(28.dp), color = Red, strokeWidth = 3.dp)
                             Spacer(Modifier.width(12.dp))
-                            Text("正在下载图片…", color = Mute, fontSize = 14.sp)
+                            Text("正在下载图片…", color = Mute, fontSize = AzType.body)
                         }
                     }
                 }
@@ -292,27 +299,28 @@ fun WeChatGrabScreen(onBack: () -> Unit) {
                 Text(
                     "相册：Pictures/${state.saveAlbumPath ?: WeChatImageGrabber.albumSubPathForToday()}",
                     color = Mute,
-                    fontSize = 11.sp,
+                    fontSize = AzType.micro,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Button(
                     onClick = { vm.saveSelected() },
                     enabled = !busy && selectedCount > 0,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Red),
+                    contentPadding = PaddingValues(vertical = 10.dp),
                 ) {
                     if (state.saving) {
                         CircularProgressIndicator(
-                            Modifier.size(18.dp),
+                            Modifier.size(16.dp),
                             color = Paper,
                             strokeWidth = 2.dp,
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text("保存中…")
+                        Spacer(Modifier.width(6.dp))
+                        Text("保存中…", fontSize = AzType.body)
                     } else {
-                        Text("保存已选（$selectedCount / $totalCount）", fontSize = 16.sp)
+                        Text("保存已选（$selectedCount / $totalCount）", fontSize = AzType.section)
                     }
                 }
             }
@@ -329,13 +337,13 @@ private fun EmptyHint(albumPath: String) {
             .background(Card, AzCardShape)
             .padding(16.dp),
     ) {
-        Text("怎么用", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-        Spacer(Modifier.height(8.dp))
-        Text("1. 粘贴公众号文章链接（或点右侧粘贴图标）", color = Mute, fontSize = 13.sp, lineHeight = 20.sp)
-        Text("2. 点「获取预览」，图会一张张出现", color = Mute, fontSize = 13.sp, lineHeight = 20.sp)
-        Text("3. 点图片可勾选 / 取消，再保存到相册", color = Mute, fontSize = 13.sp, lineHeight = 20.sp)
-        Spacer(Modifier.height(8.dp))
-        Text("保存位置：Pictures/$albumPath", color = Mute, fontSize = 12.sp)
+        Text("怎么用", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = AzType.section)
+        Spacer(Modifier.height(6.dp))
+        Text("1. 粘贴公众号文章链接（或点「粘贴」）", color = Mute, fontSize = AzType.caption, lineHeight = 18.sp)
+        Text("2. 点「获取预览」，图会一张张出现", color = Mute, fontSize = AzType.caption, lineHeight = 18.sp)
+        Text("3. 点图片可勾选 / 取消，再保存到相册", color = Mute, fontSize = AzType.caption, lineHeight = 18.sp)
+        Spacer(Modifier.height(6.dp))
+        Text("保存位置：Pictures/$albumPath", color = Mute, fontSize = AzType.micro)
     }
 }
 
@@ -357,17 +365,17 @@ private fun PreviewToolbar(
             "已选 $selectedCount / $totalCount",
             color = Ink,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 15.sp,
+            fontSize = AzType.section,
         )
         Row {
             TextButton(onClick = onSelectAll, enabled = !busy) {
-                Text("全选", color = Red, fontSize = 13.sp)
+                Text("全选", color = Red, fontSize = AzType.caption)
             }
             TextButton(onClick = onSelectNone, enabled = !busy) {
-                Text("全不选", color = Mute, fontSize = 13.sp)
+                Text("全不选", color = Mute, fontSize = AzType.caption)
             }
             TextButton(onClick = onClear, enabled = !busy) {
-                Text("清空", color = Mute, fontSize = 13.sp)
+                Text("清空", color = Mute, fontSize = AzType.caption)
             }
         }
     }

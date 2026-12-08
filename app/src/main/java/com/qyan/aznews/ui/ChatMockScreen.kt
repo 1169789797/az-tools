@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.qyan.aznews.ui.components.AzPageHint
+import com.qyan.aznews.ui.components.AzTopBar
 import com.qyan.aznews.ui.theme.AzButtonShape
 import com.qyan.aznews.ui.theme.Ink
 import com.qyan.aznews.ui.theme.Line
@@ -105,28 +107,9 @@ private fun ChatMockEditor(vm: ChatMockViewModel, state: ChatMockUiState, onBack
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "返回工具箱",
-                    tint = Red,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text("返回", color = Red, fontSize = 15.sp)
-            }
-            Text(
-                "聊天模拟",
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                color = Ink,
-            )
-            Text(
-                "单聊假截图，仅供娱乐演示。导出图与 QQ 官方无关。",
-                fontSize = 14.sp,
-                color = Mute,
-                modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
-            )
+            AzTopBar(title = "聊天模拟", onBack = onBack, accent = ChatAccent)
+            AzPageHint("单聊假截图，仅供娱乐演示。导出图与 QQ 官方无关。")
+            Spacer(Modifier.height(6.dp))
             OutlinedTextField(
                 value = state.editor.peerName,
                 onValueChange = vm::setPeerName,

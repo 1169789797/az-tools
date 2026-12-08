@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,18 +16,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.qyan.aznews.ui.components.AzPageHint
+import com.qyan.aznews.ui.components.AzTopBar
 import com.qyan.aznews.devai.DevAiCatalog
 import com.qyan.aznews.devai.DevAiMarkdown
 import com.qyan.aznews.hardware.HardwareCategory
@@ -145,15 +142,8 @@ private fun CategoryList(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        BackLink("工具箱", onBack)
-        Text("编码 AI", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "编程 AI 套餐对比与自用记录。按分类浏览，表格可左右滑动。",
-            color = Mute,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-        )
+        AzTopBar(title = "编码 AI", onBack = onBack)
+        AzPageHint("编程 AI 套餐对比与自用记录。按分类浏览，表格可左右滑动。")
         Spacer(Modifier.height(16.dp))
         Surface(
             color = Card,
@@ -237,10 +227,8 @@ private fun CategoryHub(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        BackLink("编码 AI", onBack)
-        Text(category.title, color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text(category.summary, color = Mute, fontSize = 14.sp, lineHeight = 20.sp)
+        AzTopBar(title = category.title, onBack = onBack)
+        AzPageHint(category.summary)
         Spacer(Modifier.height(18.dp))
         category.groups.forEach { group ->
             Text(
@@ -324,31 +312,11 @@ private fun DocReader(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "返回",
-                    tint = Red,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text("返回", color = Red, fontSize = 14.sp)
-            }
-            Text(
-                doc.title,
-                color = Ink,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        AzTopBar(
+            title = doc.title,
+            onBack = onBack,
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
         MarkdownWebView(
             html = html,
             currentAssetPath = doc.assetPath,
@@ -439,16 +407,3 @@ private fun handleLink(
     return true
 }
 
-@Composable
-private fun BackLink(label: String, onBack: () -> Unit) {
-    TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-        Icon(
-            Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = "返回$label",
-            tint = Red,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(label, color = Red, fontSize = 14.sp)
-    }
-}
