@@ -49,6 +49,12 @@ object Toolbox {
             iconRes = R.drawable.tool_rogue,
         ),
         Tool(
+            id = "guard",
+            title = "卫戍协议",
+            summary = "明日方舟卫戍协议第三期干员数据：按盟约、等阶筛选，查看特质详情。",
+            iconRes = R.drawable.tool_guard,
+        ),
+        Tool(
             id = "theater",
             title = "热门剧场",
             summary = "每月电视剧、番剧、短视频、沙雕动画、电影与综艺片单，生成分享图。",

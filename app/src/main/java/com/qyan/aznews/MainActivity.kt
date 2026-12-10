@@ -30,6 +30,7 @@ import com.qyan.aznews.ui.AboutScreen
 import com.qyan.aznews.ui.ChatMockScreen
 import com.qyan.aznews.ui.CommuneScreen
 import com.qyan.aznews.ui.DevAiScreen
+import com.qyan.aznews.ui.GuardScreen
 import com.qyan.aznews.ui.HardwareScreen
 import com.qyan.aznews.ui.HomeScreen
 import com.qyan.aznews.ui.HomeViewModel
@@ -59,6 +60,7 @@ class MainActivity : ComponentActivity() {
                     "wellness" -> WellnessScreen(onBack = { page = "toolbox" })
                     "commune" -> CommuneScreen(onBack = { page = "toolbox" })
                     "rogue" -> RogueScreen(onBack = { page = "toolbox" })
+                    "guard" -> GuardScreen(onBack = { page = "toolbox" })
                     "theater" -> TheaterScreen(onBack = { page = "toolbox" })
                     "hardware" -> HardwareScreen(onBack = { page = "toolbox" })
                     "dev-ai" -> DevAiScreen(onBack = { page = "toolbox" })
@@ -75,6 +77,7 @@ class MainActivity : ComponentActivity() {
                             "wellness" -> page = "wellness"
                             "commune" -> page = "commune"
                             "rogue" -> page = "rogue"
+                            "guard" -> page = "guard"
                             "theater" -> page = "theater"
                             "hardware" -> page = "hardware"
                             "dev-ai" -> page = "dev-ai"
