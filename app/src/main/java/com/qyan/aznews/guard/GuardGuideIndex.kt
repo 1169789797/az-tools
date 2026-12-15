@@ -36,7 +36,7 @@ object GuardGuideIndex {
         CovenantGuideEntry(
             covenant = "叙拉古",
             how = "6叙隐匿+真伤靠攻击段数吃饭；贾维4刷1叙，2本赖到7/8回合上4本后长期停4本。",
-            guideIds = listOf("javier-four-bench", "lily-investor"),
+            guideIds = listOf("javier-four-bench"),
         ),
         CovenantGuideEntry(
             covenant = "莱塔尼亚",
@@ -90,7 +90,6 @@ object GuardGuideIndex {
         StrategyGuideEntry("贾维 · 4刷1叙", "叙拉古 + 迅捷", "javier-four-bench"),
         StrategyGuideEntry("鹿哥 · 机械师", "卡西米尔 + 不屈 + 灵巧", "mechanist-castle"),
         StrategyGuideEntry("焰尾 · 骑士团长", "卡西米尔 + 突袭 + 不屈", "wildstrike"),
-        StrategyGuideEntry("铃兰 · 获得时触发", "投资人 / 叙拉古 / 迅捷（通用叠层引擎）", "lily-investor"),
         StrategyGuideEntry("苏苏洛 · 结束叠层", "炎 / 维多利亚 / 伊比利亚", "susan-slo"),
         StrategyGuideEntry("杰西卡策略", "维多利亚为主", "victoria"),
         StrategyGuideEntry("涤杰叠层 / 坚守维", "维多利亚 + 坚守", "victoria"),

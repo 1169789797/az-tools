@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,6 +58,7 @@ import com.qyan.aznews.guard.GuardGuides
 import com.qyan.aznews.guard.GuardGuideIndex
 import com.qyan.aznews.guard.GuardOperator
 import com.qyan.aznews.guard.GuardStacks
+import com.qyan.aznews.guard.GuardStrategyIcons
 import com.qyan.aznews.guard.StrategyGuideEntry
 import com.qyan.aznews.ui.components.AzPageHint
 import com.qyan.aznews.ui.components.AzTopBar
@@ -806,7 +809,9 @@ private fun CovenantGuideCard(entry: CovenantGuideEntry, onOpen: (GuardGuide) ->
                     Modifier.fillMaxWidth().clickable { onOpen(guide) }.padding(vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("· ${guide.title}", color = Ink, fontSize = AzType.body, modifier = Modifier.weight(1f))
+                    StrategyIcon(guideId = guide.id, size = 26)
+                    Spacer(Modifier.width(7.dp))
+                    Text(guide.title, color = Ink, fontSize = AzType.body, modifier = Modifier.weight(1f))
                     ThinArrow(direction = 2, tint = Mute, modifier = Modifier.size(13.dp))
                 }
             }
@@ -818,9 +823,15 @@ private fun CovenantGuideCard(entry: CovenantGuideEntry, onOpen: (GuardGuide) ->
 private fun StrategyGuideCard(entry: StrategyGuideEntry, onOpen: (GuardGuide) -> Unit) {
     Surface(color = Card, shape = AzCardShape, modifier = Modifier.fillMaxWidth().border(1.dp, Line, AzCardShape)) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Text(entry.strategy, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(4.dp))
-            Text("适合：${entry.covenants}", color = Mute, fontSize = AzType.caption, lineHeight = 18.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StrategyIcon(strategyName = entry.strategy, size = 40)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(entry.strategy, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    Text("适合：${entry.covenants}", color = Mute, fontSize = AzType.caption, lineHeight = 18.sp)
+                }
+            }
             val guide = entry.guideId?.let { id -> GuardGuides.all.find { it.id == id } }
             if (guide != null) {
                 Spacer(Modifier.height(8.dp))
@@ -900,6 +911,8 @@ private fun GuideCard(
             Modifier.padding(horizontal = 13.dp, vertical = if (reordering) 6.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            StrategyIcon(guideId = guide.id, size = 38)
+            Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
                 Text(guide.title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(2.dp))
@@ -971,9 +984,15 @@ private fun GuideDetail(
                         .border(1.dp, Line, AzCardShape),
                 ) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                        Text(guide.tag, color = Red, fontSize = AzType.micro, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(6.dp))
-                        Text(guide.subtitle, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            StrategyIcon(guideId = guide.id, size = 44)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(guide.tag, color = Red, fontSize = AzType.micro, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(6.dp))
+                                Text(guide.subtitle, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                         Spacer(Modifier.height(8.dp))
                         Text(guide.summary, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
                         Spacer(Modifier.height(12.dp))
@@ -1030,6 +1049,20 @@ private fun GuideDetail(
                 )
             }
         }
+    }
+}
+
+/** 策略头像图标：根据攻略 id 或策略名取官方 band 图标，取不到则不占位。 */
+@Composable
+private fun StrategyIcon(guideId: String? = null, strategyName: String? = null, size: Int = 34) {
+    val res = guideId?.let { GuardStrategyIcons.forGuide(it) }
+        ?: strategyName?.let { GuardStrategyIcons.forStrategy(it) }
+    if (res != null) {
+        Image(
+            painter = painterResource(id = res),
+            contentDescription = null,
+            modifier = Modifier.size(size.dp),
+        )
     }
 }
 
@@ -1175,9 +1208,13 @@ private fun BadStrategyCard(item: BadStrategy) {
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(item.verdict, color = Red, fontSize = AzType.micro, fontWeight = FontWeight.SemiBold)
+                StrategyIcon(strategyName = item.name, size = 36)
                 Spacer(Modifier.width(8.dp))
-                Text(item.name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text(item.verdict, color = Red, fontSize = AzType.micro, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(3.dp))
+                    Text(item.name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
             Spacer(Modifier.height(8.dp))
             Text(item.summary, color = Ink, fontSize = 14.sp, lineHeight = 21.sp)
