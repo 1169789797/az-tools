@@ -46,10 +46,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.qyan.aznews.guard.BadStrategy
+import com.qyan.aznews.guard.CovenantStack
+import com.qyan.aznews.guard.GuardBadStrategies
 import com.qyan.aznews.guard.GuardCatalog
+import com.qyan.aznews.guard.CovenantGuideEntry
 import com.qyan.aznews.guard.GuardGuide
 import com.qyan.aznews.guard.GuardGuides
+import com.qyan.aznews.guard.GuardGuideIndex
 import com.qyan.aznews.guard.GuardOperator
+import com.qyan.aznews.guard.GuardStacks
+import com.qyan.aznews.guard.StrategyGuideEntry
 import com.qyan.aznews.ui.components.AzPageHint
 import com.qyan.aznews.ui.components.AzTopBar
 import com.qyan.aznews.ui.components.AzType
@@ -66,49 +73,66 @@ fun GuardScreen(onBack: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf("home") }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedGuideId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedStackId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // 熟练度：用户覆盖值持久化到 SharedPreferences，未标记的攻略回落到预设值。
+    // 我的收藏：独立 SharedPreferences 文件持久化，App 升级不会丢失（不随版本数据重置）。
     val context = LocalContext.current
-    val masteryPrefs = context.getSharedPreferences("aznews", Context.MODE_PRIVATE)
-    var masteryRaw by rememberSaveable {
-        mutableStateOf(masteryPrefs.getString("guard_guide_mastery", "").orEmpty())
+    val favPrefs = context.getSharedPreferences("aznews_guard_favorites", Context.MODE_PRIVATE)
+    var favoriteRaw by rememberSaveable {
+        mutableStateOf(favPrefs.getString("ids", "").orEmpty())
     }
 
-    fun masteryMap(): Map<String, Int> = masteryRaw.split(",").mapNotNull { part ->
-        val kv = part.split(":")
-        if (kv.size == 2) kv[0] to (kv[1].toIntOrNull() ?: 0) else null
-    }.toMap()
+    fun favoriteIds(): Set<String> = favoriteRaw.split(",").filter { it.isNotBlank() }.toSet()
 
-    fun masteryOf(id: String): Int =
-        masteryMap()[id] ?: GuardGuides.all.find { it.id == id }?.defaultMastery ?: 0
+    fun isFavorite(id: String): Boolean = id in favoriteIds()
 
-    fun setMastery(id: String, level: Int) {
-        val map = masteryMap().toMutableMap()
-        // level <= 0 表示清除用户标记，恢复预设值。
-        if (level <= 0) map.remove(id) else map[id] = level.coerceIn(1, 3)
-        val joined = map.map { "${it.key}:${it.value}" }.joinToString(",")
-        masteryRaw = joined
-        masteryPrefs.edit().putString("guard_guide_mastery", joined).apply()
+    fun toggleFavorite(id: String) {
+        val set = favoriteIds().toMutableSet()
+        if (!set.add(id)) set.remove(id)
+        val joined = set.joinToString(",")
+        favoriteRaw = joined
+        favPrefs.edit().putString("ids", joined).apply()
     }
 
     val selected = selectedId?.let { id -> GuardCatalog.operators.find { it.id == id } }
     val selectedGuide = selectedGuideId?.let { id -> GuardGuides.all.find { it.id == id } }
+    val selectedStack = selectedStackId?.let { id -> GuardStacks.all.find { it.id == id } }
 
     when {
+        selectedStack != null -> {
+            StackDetail(stack = selectedStack, onBack = { selectedStackId = null })
+        }
+        tab == "stacks" -> {
+            StackList(
+                onBack = { tab = "home" },
+                onOpen = { selectedStackId = it.id },
+            )
+        }
+        tab == "avoid" -> {
+            BadStrategyList(onBack = { tab = "home" })
+        }
         selectedGuide != null -> {
             GuideDetail(
                 guide = selectedGuide,
-                mastery = masteryOf(selectedGuide.id),
-                onSetMastery = { setMastery(selectedGuide.id, it) },
+                favorite = isFavorite(selectedGuide.id),
+                onToggleFavorite = { toggleFavorite(selectedGuide.id) },
                 onBack = { selectedGuideId = null },
+            )
+        }
+        tab == "favorites" -> {
+            FavoriteList(
+                onBack = { tab = "home" },
+                favorites = favoriteIds(),
+                onOpen = { selectedGuideId = it.id },
+                onToggleFavorite = { toggleFavorite(it) },
             )
         }
         tab == "guides" -> {
             GuideList(
                 onBack = { tab = "home" },
                 onOpen = { selectedGuideId = it.id },
-                masteryOf = { masteryOf(it) },
-                onSetMastery = { id, level -> setMastery(id, level) },
+                favoriteIds = favoriteIds(),
+                onToggleFavorite = { toggleFavorite(it) },
             )
         }
         selected != null -> {
@@ -125,6 +149,9 @@ fun GuardScreen(onBack: () -> Unit) {
                 onBack = onBack,
                 onOpenOperators = { tab = "operators" },
                 onOpenGuides = { tab = "guides" },
+                onOpenStacks = { tab = "stacks" },
+                onOpenFavorites = { tab = "favorites" },
+                onOpenAvoid = { tab = "avoid" },
             )
         }
     }
@@ -135,6 +162,9 @@ private fun GuardHome(
     onBack: () -> Unit,
     onOpenOperators: () -> Unit,
     onOpenGuides: () -> Unit,
+    onOpenStacks: () -> Unit,
+    onOpenFavorites: () -> Unit,
+    onOpenAvoid: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
     Column(
@@ -145,9 +175,21 @@ private fun GuardHome(
             .padding(horizontal = 16.dp),
     ) {
         AzTopBar(title = GuardCatalog.TITLE, onBack = onBack)
-        AzPageHint("${GuardCatalog.SUBTITLE} · 可查干员数据，也可看三期环境实战攻略。")
+        AzPageHint("${GuardCatalog.SUBTITLE} · 可查干员数据、盟约叠层速查与三期实战攻略。")
         Spacer(Modifier.height(16.dp))
 
+        HomeEntry(
+            title = "盟约叠层",
+            subtitle = "10 大核心盟约 · 叠层干员与手法速查",
+            desc = "按盟约快速查看谁叠层、怎么叠、哪些不用堆，想玩哪个一目了然。",
+            onClick = onOpenStacks,
+        )
+        HomeEntry(
+            title = "我的收藏",
+            subtitle = "单独收藏列表 · 存本机不随 App 升级丢失",
+            desc = "收藏喜欢的攻略，随时快速回看。",
+            onClick = onOpenFavorites,
+        )
         HomeEntry(
             title = "干员数据",
             subtitle = "共 ${GuardCatalog.operators.size} 名，按盟约、等阶筛选",
@@ -156,9 +198,15 @@ private fun GuardHome(
         )
         HomeEntry(
             title = "玩法攻略",
-            subtitle = "共 ${GuardGuides.all.size} 套 · 核心盟约单独分区，附 4 格熟练度目标",
+            subtitle = "共 ${GuardGuides.all.size} 套 · 可按盟约/策略速查，附社区来源",
             desc = "2026-11 ~ 2026-12 社区资料整理，含核心思路、操作步骤与来源链接。",
             onClick = onOpenGuides,
+        )
+        HomeEntry(
+            title = "避坑指南",
+            subtitle = "社区差评策略 · 与攻略分开，单独看",
+            desc = "哪些套路不推荐玩、哪些是用法误区，并标出 12-02 补丁后已改善的旧差评。",
+            onClick = onOpenAvoid,
         )
     }
 }
@@ -197,6 +245,209 @@ private fun HomeEntry(
             )
         }
     }
+}
+
+@Composable
+private fun StackList(
+    onBack: () -> Unit,
+    onOpen: (CovenantStack) -> Unit,
+) {
+    BackHandler(onBack = onBack)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp),
+    ) {
+        AzTopBar(title = "盟约叠层", onBack = onBack)
+        AzPageHint("10 大核心盟约的叠层干员与手法速查。层数与强度随版本变动，以游戏内实际数据为准。")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(GuardStacks.all, key = { it.id }) { stack ->
+                Surface(
+                    color = Card,
+                    shape = AzCardShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, Line, AzCardShape)
+                        .clickable { onOpen(stack) },
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stack.name, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(3.dp))
+                            Text(stack.tag, color = Red, fontSize = AzType.micro)
+                            Spacer(Modifier.height(4.dp))
+                            Text(stack.mechanic, color = Mute, fontSize = AzType.caption, lineHeight = 16.sp)
+                        }
+                        ThinArrow(direction = 2, tint = Mute, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+            item {
+                Text(
+                    "叠层手法来自社区实测整理，干员名与效果以第三期数据为准；随补丁变动，请以游戏内为准。",
+                    color = Mute,
+                    fontSize = AzType.caption,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StackDetail(
+    stack: CovenantStack,
+    onBack: () -> Unit,
+) {
+    BackHandler(onBack = onBack)
+    val context = LocalContext.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp),
+    ) {
+        AzTopBar(title = stack.name, onBack = onBack)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Surface(
+                    color = Card,
+                    shape = AzCardShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, Line, AzCardShape),
+                ) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                        Text(stack.tag, color = Red, fontSize = AzType.micro, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(6.dp))
+                        Text(stack.mechanic, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text(stack.summary, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
+                    }
+                }
+            }
+            item { StackSectionTitle("核心叠层干员") }
+            item {
+                Surface(
+                    color = Card,
+                    shape = AzCardShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, Line, AzCardShape),
+                ) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        stack.operators.forEachIndexed { index, op ->
+                            if (index > 0) Spacer(Modifier.height(10.dp))
+                            Row {
+                                Text(
+                                    "${op.tier}阶",
+                                    color = if (op.core) Red else Mute,
+                                    fontSize = AzType.micro,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.width(30.dp),
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            op.name,
+                                            color = Ink,
+                                            fontSize = 14.sp,
+                                            fontWeight = if (op.core) FontWeight.SemiBold else FontWeight.Normal,
+                                        )
+                                        if (op.core) {
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("核心", color = Red, fontSize = AzType.micro)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(op.effect, color = Mute, fontSize = AzType.caption, lineHeight = 17.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            item { StackSectionTitle("分阶段手法") }
+            items(stack.phases) { phase ->
+                Surface(
+                    color = Card,
+                    shape = AzCardShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, Line, AzCardShape),
+                ) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text(phase.title, color = Red, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(5.dp))
+                        Text(phase.detail, color = Ink, fontSize = 14.sp, lineHeight = 21.sp)
+                    }
+                }
+            }
+            item { StackSectionTitle("不用堆 / 注意") }
+            item {
+                Surface(
+                    color = Card,
+                    shape = AzCardShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, Line, AzCardShape),
+                ) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        stack.skip.forEachIndexed { index, text ->
+                            if (index > 0) Spacer(Modifier.height(8.dp))
+                            Row {
+                                Text("·", color = Red, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(8.dp))
+                                Text(text, color = Ink, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+            item { StackSectionTitle("资料来源") }
+            item {
+                Column {
+                    stack.sources.forEach { (label, url) ->
+                        Text(
+                            text = "· $label",
+                            color = Red,
+                            fontSize = AzType.body,
+                            lineHeight = 20.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                    }
+                                }
+                                .padding(vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+            item {
+                Text(
+                    "社区攻略主观且版本敏感，最终请以游戏内实际数据与自身 ban 位为准。",
+                    color = Mute,
+                    fontSize = AzType.caption,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StackSectionTitle(title: String) {
+    Text(title, color = Red, fontSize = AzType.section, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
@@ -398,8 +649,8 @@ private fun DetailSection(title: String, body: String) {
 private fun GuideList(
     onBack: () -> Unit,
     onOpen: (GuardGuide) -> Unit,
-    masteryOf: (String) -> Int,
-    onSetMastery: (String, Int) -> Unit,
+    favoriteIds: Set<String>,
+    onToggleFavorite: (String) -> Unit,
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
@@ -408,6 +659,7 @@ private fun GuideList(
         mutableStateOf(prefs.getString("guard_guide_order", "").orEmpty())
     }
     var reordering by rememberSaveable { mutableStateOf(false) }
+    var view by rememberSaveable { mutableStateOf("all") } // all / covenant / strategy
 
     fun persistOrder(ids: List<String>) {
         val joined = ids.joinToString(",")
@@ -417,29 +669,20 @@ private fun GuideList(
 
     val savedIds = orderRaw.split(",").filter { it.isNotBlank() }
     val guides = GuardGuides.ordered(savedIds)
-    // 按熟练度分两组：高星（3→2→1）在前，零星在后；同星级内保留用户自定义顺序。
-    val highGuides = guides.filter { masteryOf(it.id) > 0 }.sortedByDescending { masteryOf(it.id) }
-    val zeroGuides = guides.filter { masteryOf(it.id) == 0 }
 
-    fun persistSections(high: List<GuardGuide>, zero: List<GuardGuide>) {
-        persistOrder((high + zero).map { it.id })
-    }
-
-    fun move(high: Boolean, index: Int, delta: Int) {
-        val list = if (high) highGuides else zeroGuides
+    fun move(index: Int, delta: Int) {
         val target = index + delta
-        if (target !in list.indices) return
-        val mutable = list.toMutableList()
+        if (target !in guides.indices) return
+        val mutable = guides.toMutableList()
         mutable.add(target, mutable.removeAt(index))
-        if (high) persistSections(mutable, zeroGuides) else persistSections(highGuides, mutable)
+        persistOrder(mutable.map { it.id })
     }
 
-    fun moveToTop(high: Boolean, index: Int) {
-        val list = if (high) highGuides else zeroGuides
+    fun moveToTop(index: Int) {
         if (index <= 0) return
-        val mutable = list.toMutableList()
+        val mutable = guides.toMutableList()
         mutable.add(0, mutable.removeAt(index))
-        if (high) persistSections(mutable, zeroGuides) else persistSections(highGuides, mutable)
+        persistOrder(mutable.map { it.id })
     }
 
     Column(
@@ -454,83 +697,85 @@ private fun GuideList(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                "已练 ${highGuides.size} / 未练 ${zeroGuides.size}",
-                color = Mute,
-                fontSize = AzType.micro,
-            )
-            Spacer(Modifier.weight(1f))
-            if (reordering) {
-                TextButton(onClick = { persistOrder(emptyList()) }) {
-                    Text("恢复默认", color = Mute, fontSize = AzType.caption)
-                }
-            }
-            TextButton(onClick = { reordering = !reordering }) {
-                Text(
-                    if (reordering) "完成排序" else "调整顺序",
-                    color = Red,
-                    fontSize = AzType.caption,
-                    fontWeight = FontWeight.SemiBold,
+            listOf("all" to "全部攻略", "covenant" to "按盟约", "strategy" to "按策略").forEach { (key, label) ->
+                FilterChip(
+                    selected = view == key,
+                    onClick = { view = key },
+                    label = { Text(label, fontSize = AzType.caption) },
+                    modifier = Modifier.padding(end = 6.dp),
                 )
             }
         }
-        if (reordering) {
-            Text(
-                "点「⇈」移到最上面，或用上下箭头移动；顺序自动保存。",
-                color = Mute,
-                fontSize = AzType.micro,
-                modifier = Modifier.padding(bottom = 4.dp),
-            )
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (highGuides.isNotEmpty()) {
-                item {
-                    Text(
-                        "已练 · 高星优先（★★★ → ★）",
-                        color = Red,
-                        fontSize = AzType.section,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
+        if (view == "all") {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("共 ${guides.size} 套 · 收藏 ${favoriteIds.size} 套", color = Mute, fontSize = AzType.micro)
+                Spacer(Modifier.weight(1f))
+                if (reordering) {
+                    TextButton(onClick = { persistOrder(emptyList()) }) {
+                        Text("恢复默认", color = Mute, fontSize = AzType.caption)
+                    }
                 }
-                items(highGuides, key = { it.id }) { guide ->
-                    val index = highGuides.indexOf(guide)
-                    GuideCard(
-                        guide = guide,
-                        index = index,
-                        total = highGuides.size,
-                        reordering = reordering,
-                        mastery = masteryOf(guide.id),
-                        onOpen = { onOpen(guide) },
-                        onSetMastery = { onSetMastery(guide.id, it) },
-                        onMoveToTop = { moveToTop(true, index) },
-                        onMove = { move(true, index, it) },
+                TextButton(onClick = { reordering = !reordering }) {
+                    Text(
+                        if (reordering) "完成排序" else "调整顺序",
+                        color = Red,
+                        fontSize = AzType.caption,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
-            if (zeroGuides.isNotEmpty()) {
-                item {
-                    Text(
-                        "未练 · 零星（0★）",
-                        color = Red,
-                        fontSize = AzType.section,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
+            if (reordering) {
+                Text(
+                    "点「⇈」移到最上面，或用上下箭头移动；顺序自动保存。",
+                    color = Mute,
+                    fontSize = AzType.micro,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+        }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (view) {
+                "covenant" -> {
+                    item { Text("按盟约：盟约怎么玩 + 最多 3 套推荐策略", color = Red, fontSize = AzType.section, fontWeight = FontWeight.SemiBold) }
+                    items(GuardGuideIndex.byCovenant, key = { it.covenant }) { entry ->
+                        CovenantGuideCard(entry = entry, onOpen = onOpen)
+                    }
                 }
-                items(zeroGuides, key = { it.id }) { guide ->
-                    val index = zeroGuides.indexOf(guide)
-                    GuideCard(
-                        guide = guide,
-                        index = index,
-                        total = zeroGuides.size,
-                        reordering = reordering,
-                        mastery = masteryOf(guide.id),
-                        onOpen = { onOpen(guide) },
-                        onSetMastery = { onSetMastery(guide.id, it) },
-                        onMoveToTop = { moveToTop(false, index) },
-                        onMove = { move(false, index, it) },
-                    )
+                "strategy" -> {
+                    item {
+                        Surface(color = Card, shape = AzCardShape, modifier = Modifier.fillMaxWidth().border(1.dp, Line, AzCardShape)) {
+                            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                                Text("通用策略（多数盟约都能配，不逐个列入）", color = Red, fontSize = AzType.body, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(8.dp))
+                                GuardGuideIndex.universalStrategies.forEach {
+                                    Text("· $it", color = Ink, fontSize = AzType.caption, lineHeight = 18.sp)
+                                    Spacer(Modifier.height(4.dp))
+                                }
+                            }
+                        }
+                    }
+                    items(GuardGuideIndex.byStrategy, key = { it.strategy }) { entry ->
+                        StrategyGuideCard(entry = entry, onOpen = onOpen)
+                    }
+                }
+                else -> {
+                    items(guides, key = { it.id }) { guide ->
+                        val index = guides.indexOf(guide)
+                        GuideCard(
+                            guide = guide,
+                            index = index,
+                            total = guides.size,
+                            reordering = reordering,
+                            favorite = guide.id in favoriteIds,
+                            onOpen = { onOpen(guide) },
+                            onToggleFavorite = { onToggleFavorite(guide.id) },
+                            onMoveToTop = { moveToTop(index) },
+                            onMove = { move(index, it) },
+                        )
+                    }
                 }
             }
             item {
@@ -547,14 +792,99 @@ private fun GuideList(
 }
 
 @Composable
+private fun CovenantGuideCard(entry: CovenantGuideEntry, onOpen: (GuardGuide) -> Unit) {
+    Surface(color = Card, shape = AzCardShape, modifier = Modifier.fillMaxWidth().border(1.dp, Line, AzCardShape)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Text(entry.covenant, color = Red, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Text(entry.how, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
+            Spacer(Modifier.height(10.dp))
+            Text("推荐策略（${entry.guideIds.size}）", color = Mute, fontSize = AzType.micro)
+            Spacer(Modifier.height(4.dp))
+            entry.guideIds.mapNotNull { id -> GuardGuides.all.find { it.id == id } }.forEach { guide ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpen(guide) }.padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("· ${guide.title}", color = Ink, fontSize = AzType.body, modifier = Modifier.weight(1f))
+                    ThinArrow(direction = 2, tint = Mute, modifier = Modifier.size(13.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StrategyGuideCard(entry: StrategyGuideEntry, onOpen: (GuardGuide) -> Unit) {
+    Surface(color = Card, shape = AzCardShape, modifier = Modifier.fillMaxWidth().border(1.dp, Line, AzCardShape)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Text(entry.strategy, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text("适合：${entry.covenants}", color = Mute, fontSize = AzType.caption, lineHeight = 18.sp)
+            val guide = entry.guideId?.let { id -> GuardGuides.all.find { it.id == id } }
+            if (guide != null) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpen(guide) }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("查看攻略：${guide.title}", color = Red, fontSize = AzType.body, modifier = Modifier.weight(1f))
+                    ThinArrow(direction = 2, tint = Mute, modifier = Modifier.size(13.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FavoriteList(
+    onBack: () -> Unit,
+    favorites: Set<String>,
+    onOpen: (GuardGuide) -> Unit,
+    onToggleFavorite: (String) -> Unit,
+) {
+    BackHandler(onBack = onBack)
+    val guides = GuardGuides.ordered(favorites.toList())
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp),
+    ) {
+        AzTopBar(title = "我的收藏", onBack = onBack)
+        Text("共 ${guides.size} 套 · 收藏存本机，升级 App 不会丢失", color = Mute, fontSize = AzType.micro)
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (guides.isEmpty()) {
+                item { Text("还没有收藏，去攻略列表点星标收藏吧。", color = Mute, fontSize = AzType.body) }
+            }
+            items(guides, key = { it.id }) { guide ->
+                GuideCard(
+                    guide = guide,
+                    index = 0,
+                    total = 1,
+                    reordering = false,
+                    favorite = true,
+                    onOpen = { onOpen(guide) },
+                    onToggleFavorite = { onToggleFavorite(guide.id) },
+                    onMoveToTop = {},
+                    onMove = {},
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun GuideCard(
     guide: GuardGuide,
     index: Int,
     total: Int,
     reordering: Boolean,
-    mastery: Int,
+    favorite: Boolean,
     onOpen: () -> Unit,
-    onSetMastery: (Int) -> Unit,
+    onToggleFavorite: () -> Unit,
     onMoveToTop: () -> Unit,
     onMove: (Int) -> Unit,
 ) {
@@ -571,12 +901,7 @@ private fun GuideCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    guide.title,
-                    color = Ink,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Text(guide.title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(guide.tag, color = Red, fontSize = AzType.micro, maxLines = 1)
@@ -591,50 +916,25 @@ private fun GuideCard(
                     )
                 }
                 Spacer(Modifier.height(5.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    MasteryStars(level = mastery, onPick = onSetMastery)
-                    Spacer(Modifier.width(8.dp))
-                    Text(guide.period, color = Mute, fontSize = AzType.micro, maxLines = 1)
-                }
+                Text(guide.period, color = Mute, fontSize = AzType.micro, maxLines = 1)
+            }
+            Spacer(Modifier.width(4.dp))
+            TextButton(onClick = onToggleFavorite, modifier = Modifier.size(34.dp)) {
+                Text(if (favorite) "★" else "☆", color = if (favorite) Red else Mute, fontSize = 20.sp)
             }
             if (reordering) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.width(32.dp),
                 ) {
-                    IconButton(
-                        onClick = onMoveToTop,
-                        enabled = index > 0,
-                        modifier = Modifier.size(30.dp),
-                    ) {
-                        Text(
-                            "⇈",
-                            color = if (index > 0) Red else Mute,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
+                    IconButton(onClick = onMoveToTop, enabled = index > 0, modifier = Modifier.size(30.dp)) {
+                        Text("⇈", color = if (index > 0) Red else Mute, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     }
-                    IconButton(
-                        onClick = { onMove(-1) },
-                        enabled = index > 0,
-                        modifier = Modifier.size(30.dp),
-                    ) {
-                        ThinArrow(
-                            direction = 0,
-                            tint = if (index > 0) Red else Mute,
-                            modifier = Modifier.size(18.dp),
-                        )
+                    IconButton(onClick = { onMove(-1) }, enabled = index > 0, modifier = Modifier.size(30.dp)) {
+                        ThinArrow(direction = 0, tint = if (index > 0) Red else Mute, modifier = Modifier.size(18.dp))
                     }
-                    IconButton(
-                        onClick = { onMove(1) },
-                        enabled = index < total - 1,
-                        modifier = Modifier.size(30.dp),
-                    ) {
-                        ThinArrow(
-                            direction = 1,
-                            tint = if (index < total - 1) Red else Mute,
-                            modifier = Modifier.size(18.dp),
-                        )
+                    IconButton(onClick = { onMove(1) }, enabled = index < total - 1, modifier = Modifier.size(30.dp)) {
+                        ThinArrow(direction = 1, tint = if (index < total - 1) Red else Mute, modifier = Modifier.size(18.dp))
                     }
                 }
             } else {
@@ -647,8 +947,8 @@ private fun GuideCard(
 @Composable
 private fun GuideDetail(
     guide: GuardGuide,
-    mastery: Int,
-    onSetMastery: (Int) -> Unit,
+    favorite: Boolean,
+    onToggleFavorite: () -> Unit,
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -677,8 +977,15 @@ private fun GuideDetail(
                         Spacer(Modifier.height(8.dp))
                         Text(guide.summary, color = Ink, fontSize = 14.sp, lineHeight = 22.sp)
                         Spacer(Modifier.height(12.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            MasteryStars(level = mastery, onPick = onSetMastery)
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onToggleFavorite() },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (favorite) "★ 已收藏（点此取消）" else "☆ 收藏这套攻略",
+                                color = if (favorite) Red else Mute,
+                                fontSize = AzType.body,
+                            )
                         }
                         Spacer(Modifier.height(8.dp))
                         Text("资料时间：${guide.period}", color = Mute, fontSize = AzType.caption)
@@ -686,6 +993,7 @@ private fun GuideDetail(
                 }
             }
             item { GuideSectionBlock("推荐策略", listOf(guide.strategy)) }
+            item { GuideSectionBlock("升级节奏 · 各本找谁", guide.leveling) }
             item { GuideSectionBlock("操作步骤", guide.steps) }
             item { GuideSectionBlock("核心思路", guide.core) }
             item { GuideSectionBlock("关键干员", guide.operators) }
@@ -750,27 +1058,6 @@ private fun ThinArrow(direction: Int, tint: Color, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun MasteryStars(level: Int, onPick: (Int) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("熟练度", color = Mute, fontSize = AzType.micro)
-        Spacer(Modifier.width(8.dp))
-        (1..3).forEach { star ->
-            Text(
-                text = if (star <= level) "★" else "☆",
-                color = if (star <= level) Red else Mute,
-                fontSize = 19.sp,
-                modifier = Modifier
-                    .padding(horizontal = 2.dp)
-                    .clickable {
-                        // 点已点亮的最高星则清除标记，回落到默认熟练度。
-                        onPick(if (star == level) 0 else star)
-                    },
-            )
-        }
-    }
-}
-
-@Composable
 private fun GuideSectionTitle(title: String) {
     Text(title, color = Red, fontSize = AzType.section, fontWeight = FontWeight.SemiBold)
 }
@@ -796,6 +1083,138 @@ private fun GuideSectionBlock(title: String, items: List<String>) {
                         Text(item, color = Ink, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.weight(1f))
                     }
                 }
+            }
+        }
+    }
+}
+
+/** 避坑指南：独立列表，不混入攻略与速查索引。 */
+@Composable
+private fun BadStrategyList(onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    val context = LocalContext.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp),
+    ) {
+        AzTopBar(title = "避坑指南", onBack = onBack)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Surface(
+                    color = Card,
+                    shape = AzCardShape,
+                    modifier = Modifier.fillMaxWidth().border(1.dp, Line, AzCardShape),
+                ) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                        Text("先说清楚", color = Red, fontSize = AzType.section, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        GuardBadStrategies.generalNotes.forEach { note ->
+                            Row {
+                                Text("·", color = Red, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(8.dp))
+                                Text(note, color = Ink, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.weight(1f))
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                }
+            }
+            item {
+                Text(
+                    "不推荐 · 补丁后仍成立（${GuardBadStrategies.stillBad.size}）",
+                    color = Red,
+                    fontSize = AzType.section,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            items(GuardBadStrategies.stillBad, key = { it.id }) { BadStrategyCard(it) }
+            item {
+                Text(
+                    "旧差评已过时 · 12-02 已改善（${GuardBadStrategies.improved.size}）",
+                    color = Red,
+                    fontSize = AzType.section,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            items(GuardBadStrategies.improved, key = { it.id }) { BadStrategyCard(it) }
+            item {
+                Text(
+                    "常见误区 · 策略本身不差（${GuardBadStrategies.misuses.size}）",
+                    color = Red,
+                    fontSize = AzType.section,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            items(GuardBadStrategies.misuses, key = { it.id }) { BadStrategyCard(it) }
+            item {
+                Text(
+                    "以上整理自社区主观评价，版本敏感；补丁或 ban 位变化后请以游戏内实际体验为准。",
+                    color = Mute,
+                    fontSize = AzType.caption,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BadStrategyCard(item: BadStrategy) {
+    val context = LocalContext.current
+    Surface(
+        color = Card,
+        shape = AzCardShape,
+        modifier = Modifier.fillMaxWidth().border(1.dp, Line, AzCardShape),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(item.verdict, color = Red, fontSize = AzType.micro, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(8.dp))
+                Text(item.name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(item.summary, color = Ink, fontSize = 14.sp, lineHeight = 21.sp)
+            Spacer(Modifier.height(10.dp))
+            Text("为什么", color = Red, fontSize = AzType.micro, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            item.problems.forEach { problem ->
+                Row {
+                    Text("·", color = Red, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    Text(problem, color = Ink, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            if (item.patchNote != null) {
+                Spacer(Modifier.height(4.dp))
+                Text("补丁变化：${item.patchNote}", color = Red, fontSize = AzType.caption, lineHeight = 19.sp)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("建议：${item.alternative}", color = Ink, fontSize = 14.sp, lineHeight = 21.sp)
+            Spacer(Modifier.height(10.dp))
+            Text("社区来源", color = Mute, fontSize = AzType.micro)
+            item.sources.forEach { (label, url) ->
+                Text(
+                    text = "· $label",
+                    color = Red,
+                    fontSize = AzType.body,
+                    lineHeight = 20.sp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }
+                        }
+                        .padding(vertical = 3.dp),
+                )
             }
         }
     }
