@@ -51,6 +51,11 @@ import androidx.compose.ui.unit.sp
 import com.qyan.aznews.guard.BadStrategy
 import com.qyan.aznews.guard.CovenantStack
 import com.qyan.aznews.guard.GuardBadStrategies
+import com.qyan.aznews.guard.BondEquip
+import com.qyan.aznews.guard.BondLayerEquip
+import com.qyan.aznews.guard.GuardEquipment
+import com.qyan.aznews.guard.OperatorEquip
+import com.qyan.aznews.guard.SpecialEquip
 import com.qyan.aznews.guard.GuardCatalog
 import com.qyan.aznews.guard.CovenantGuideEntry
 import com.qyan.aznews.guard.GuardGuide
@@ -105,6 +110,9 @@ fun GuardScreen(onBack: () -> Unit) {
         selectedStack != null -> {
             StackDetail(stack = selectedStack, onBack = { selectedStackId = null })
         }
+        tab == "equipment" -> {
+            EquipmentScreen(onBack = { tab = "home" })
+        }
         tab == "stacks" -> {
             StackList(
                 onBack = { tab = "home" },
@@ -155,6 +163,7 @@ fun GuardScreen(onBack: () -> Unit) {
                 onOpenStacks = { tab = "stacks" },
                 onOpenFavorites = { tab = "favorites" },
                 onOpenAvoid = { tab = "avoid" },
+                onOpenEquipment = { tab = "equipment" },
             )
         }
     }
@@ -168,6 +177,7 @@ private fun GuardHome(
     onOpenStacks: () -> Unit,
     onOpenFavorites: () -> Unit,
     onOpenAvoid: () -> Unit,
+    onOpenEquipment: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
     Column(
@@ -204,6 +214,12 @@ private fun GuardHome(
             subtitle = "共 ${GuardGuides.all.size} 套 · 可按盟约/策略速查，附社区来源",
             desc = "2026-11 ~ 2026-12 社区资料整理，含核心思路、操作步骤与来源链接。",
             onClick = onOpenGuides,
+        )
+        HomeEntry(
+            title = "装备图鉴",
+            subtitle = "转职装 · 层数装 · 专武组合 · 干员适配",
+            desc = "哪些装配转职球能转盟约、哪些直接加层、专武组合和关键干员带什么，一页查全。",
+            onClick = onOpenEquipment,
         )
         HomeEntry(
             title = "避坑指南",
@@ -410,6 +426,24 @@ private fun StackDetail(
                                 Spacer(Modifier.width(8.dp))
                                 Text(text, color = Ink, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
                             }
+                        }
+                    }
+                }
+            }
+            if (stack.faq.isNotEmpty()) {
+                item { StackSectionTitle("常见疑问") }
+                items(stack.faq, key = { it.question }) { faq ->
+                    Surface(
+                        color = Card,
+                        shape = AzCardShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, Line, AzCardShape),
+                    ) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            Text(faq.question, color = Red, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Text(faq.answer, color = Ink, fontSize = 14.sp, lineHeight = 21.sp)
                         }
                     }
                 }
@@ -1016,6 +1050,9 @@ private fun GuideDetail(
             item { GuideSectionBlock("操作步骤", guide.steps) }
             item { GuideSectionBlock("核心思路", guide.core) }
             item { GuideSectionBlock("关键干员", guide.operators) }
+            if (guide.equipment.isNotEmpty()) {
+                item { GuideSectionBlock("装备推荐", guide.equipment) }
+            }
             item { GuideSectionBlock("注意事项", guide.cautions) }
             item {
                 Column {
@@ -1117,6 +1154,296 @@ private fun GuideSectionBlock(title: String, items: List<String>) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** 装备图鉴：独立页面，三块内容用切换标签分开。 */
+@Composable
+private fun EquipmentScreen(onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    val context = LocalContext.current
+    var view by rememberSaveable { mutableStateOf("bond") } // bond / layer / special / operator
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp),
+    ) {
+        AzTopBar(title = "装备图鉴", onBack = onBack)
+        Row(Modifier.fillMaxWidth()) {
+            listOf("bond" to "转职装", "layer" to "层数装", "special" to "专武/组合", "operator" to "干员适配").forEach { (key, label) ->
+                FilterChip(
+                    selected = view == key,
+                    onClick = { view = key },
+                    label = { Text(label, fontSize = AzType.caption) },
+                    modifier = Modifier.padding(end = 6.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when (view) {
+                "bond" -> {
+                    item {
+                        Surface(
+                            color = Card,
+                            shape = AzCardShape,
+                            modifier = Modifier.fillMaxWidth().border(1.dp, Line, AzCardShape),
+                        ) {
+                            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                                Text("怎么转盟约（配转职球）", color = Red, fontSize = AzType.body, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(6.dp))
+                                Text(GuardEquipment.MORPH_NOTE, color = Ink, fontSize = 13.sp, lineHeight = 20.sp)
+                            }
+                        }
+                    }
+                    item {
+                        Text(
+                            "转职装（${GuardEquipment.bondEquips.size} 件 / ${GuardEquipment.bondEquips.map { it.bond }.distinct().size} 类）·「转职球 + 下列任一装备」才开盟约户口",
+                            color = Red,
+                            fontSize = AzType.section,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    val groups = GuardEquipment.bondEquips
+                        .groupBy { it.group.ifBlank { it.name } }
+                        .map { (name, members) -> name to members }
+                    items(groups, key = { it.first }) { (name, members) ->
+                        if (members.size == 1) {
+                            BondEquipCard(members.first())
+                        } else {
+                            BondEquipGroupCard(name, members)
+                        }
+                    }
+                }
+                "layer" -> {
+                    item {
+                        Text(
+                            "直接加层装备（${GuardEquipment.bondLayerEquips.size}）· 不走转职球，和转职装不是一回事",
+                            color = Red,
+                            fontSize = AzType.section,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    items(GuardEquipment.bondLayerEquips, key = { it.name }) { eq -> BondLayerEquipCard(eq) }
+                }
+                "special" -> {
+                    item {
+                        Text(
+                            "专武 / 两件组合装（${GuardEquipment.specialEquips.size}）",
+                            color = Red,
+                            fontSize = AzType.section,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    items(GuardEquipment.specialEquips, key = { it.name }) { eq -> SpecialEquipCard(eq) }
+                }
+                else -> {
+                    item {
+                        Text(
+                            "关键干员适配装备（${GuardEquipment.operatorEquips.size}）· 社区实战共识，版本敏感",
+                            color = Red,
+                            fontSize = AzType.section,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    items(GuardEquipment.operatorEquips, key = { it.operator }) { eq -> OperatorEquipCard(eq) }
+                }
+            }
+            item {
+                Column {
+                    Spacer(Modifier.height(4.dp))
+                    Text("资料来源", color = Red, fontSize = AzType.section, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    GuardEquipment.sources.forEach { (label, url) ->
+                        if (url.isNotBlank()) {
+                            Text(
+                                text = "· $label",
+                                color = Red,
+                                fontSize = AzType.caption,
+                                lineHeight = 19.sp,
+                                modifier = Modifier.clickable {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                },
+                            )
+                        } else {
+                            Text("· $label", color = Mute, fontSize = AzType.caption, lineHeight = 19.sp)
+                        }
+                        Spacer(Modifier.height(5.dp))
+                    }
+                    Text(
+                        "装备数据以游戏内为准；同名 2 件自动合成进阶（金），被替换的装备会销毁。",
+                        color = Mute,
+                        fontSize = AzType.caption,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(vertical = 10.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BondEquipCard(eq: BondEquip) {
+    Surface(
+        color = Card,
+        shape = AzCardShape,
+        modifier = Modifier.fillMaxWidth().border(1.dp, Line, AzCardShape),
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(eq.icon), contentDescription = eq.name, modifier = Modifier.size(38.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(eq.name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Surface(color = Red.copy(alpha = 0.14f), shape = AzCardShape) {
+                    Text("转【${eq.bond}】", color = Red, fontSize = AzType.micro, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("${eq.tier} 阶 · ${eq.price} 费", color = Mute, fontSize = AzType.micro)
+            Spacer(Modifier.height(4.dp))
+            Text(eq.effect, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
+            if (eq.note.isNotBlank()) {
+                Spacer(Modifier.height(5.dp))
+                Text(eq.note, color = Red, fontSize = AzType.caption, lineHeight = 18.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BondEquipGroupCard(name: String, members: List<BondEquip>) {
+    val first = members.first()
+    Surface(
+        color = Card,
+        shape = AzCardShape,
+        modifier = Modifier.fillMaxWidth().border(1.dp, Line, AzCardShape),
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(first.icon), contentDescription = name, modifier = Modifier.size(38.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Surface(color = Red.copy(alpha = 0.14f), shape = AzCardShape) {
+                    Text("转【${first.bond}】", color = Red, fontSize = AzType.micro, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "${members.minOf { it.tier }}~${members.maxOf { it.tier }} 阶 · " +
+                    "${members.minOf { it.price }}~${members.maxOf { it.price }} 费 · 共 ${members.size} 件",
+                color = Mute,
+                fontSize = AzType.micro,
+            )
+            if (name == GuardEquipment.HAMMER_GROUP) {
+                Spacer(Modifier.height(5.dp))
+                Text(GuardEquipment.HAMMER_NOTE, color = Red, fontSize = AzType.caption, lineHeight = 18.sp)
+            }
+            Spacer(Modifier.height(8.dp))
+            members.forEach { member ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(painterResource(member.icon), contentDescription = member.name, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("${member.name}  T${member.tier}", color = Ink, fontSize = AzType.caption, modifier = Modifier.weight(1f))
+                }
+                Text(
+                    member.effect,
+                    color = Mute,
+                    fontSize = AzType.micro,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(start = 32.dp),
+                )
+                Spacer(Modifier.height(5.dp))
+            }
+            members.firstOrNull { it.note.isNotBlank() }?.let { special ->
+                Spacer(Modifier.height(2.dp))
+                Text(special.note, color = Red, fontSize = AzType.caption, lineHeight = 18.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BondLayerEquipCard(eq: BondLayerEquip) {
+    Surface(
+        color = Card,
+        shape = AzCardShape,
+        modifier = Modifier.fillMaxWidth().border(1.dp, Line, AzCardShape),
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(eq.icon), contentDescription = eq.name, modifier = Modifier.size(38.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(eq.name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Surface(color = Mute.copy(alpha = 0.16f), shape = AzCardShape) {
+                    Text("直接加层", color = Mute, fontSize = AzType.micro, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("${eq.tier} 阶 · ${eq.price} 费 · ${eq.bond}", color = Mute, fontSize = AzType.micro)
+            Spacer(Modifier.height(4.dp))
+            Text(eq.effect, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
+            Spacer(Modifier.height(5.dp))
+            Text("不走转职球：直接给层数，不是转盟约户口。", color = Red, fontSize = AzType.caption, lineHeight = 18.sp)
+        }
+    }
+}
+
+@Composable
+private fun SpecialEquipCard(eq: SpecialEquip) {
+    Surface(
+        color = Card,
+        shape = AzCardShape,
+        modifier = Modifier.fillMaxWidth().border(1.dp, Line, AzCardShape),
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(eq.icon), contentDescription = eq.name, modifier = Modifier.size(38.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(eq.name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(eq.kind, color = Red, fontSize = AzType.micro)
+            }
+            Spacer(Modifier.height(5.dp))
+            Text("${eq.tier} 阶 · ${eq.price} 费", color = Mute, fontSize = AzType.micro)
+            Spacer(Modifier.height(5.dp))
+            Text(eq.effect, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
+            Spacer(Modifier.height(7.dp))
+            Text("用法：" + eq.note, color = Mute, fontSize = 13.sp, lineHeight = 19.sp)
+        }
+    }
+}
+
+@Composable
+private fun OperatorEquipCard(eq: OperatorEquip) {
+    Surface(
+        color = Card,
+        shape = AzCardShape,
+        modifier = Modifier.fillMaxWidth().border(1.dp, Line, AzCardShape),
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (eq.icon != null) {
+                    Image(painterResource(eq.icon), contentDescription = eq.operator, modifier = Modifier.size(38.dp))
+                    Spacer(Modifier.width(10.dp))
+                }
+                Text(eq.operator, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(eq.role, color = Red, fontSize = AzType.micro)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("首选：${eq.best.joinToString("、")}", color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
+            if (eq.alt.isNotEmpty() && eq.alt[0] != "—") {
+                Spacer(Modifier.height(4.dp))
+                Text("备选：${eq.alt.joinToString("、")}", color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
+            }
+            if (eq.avoid.isNotEmpty() && eq.avoid[0] != "—") {
+                Spacer(Modifier.height(4.dp))
+                Text("别带：${eq.avoid.joinToString("、")}", color = Red, fontSize = 13.sp, lineHeight = 19.sp)
+            }
+            Spacer(Modifier.height(7.dp))
+            Text(eq.note, color = Mute, fontSize = 13.sp, lineHeight = 19.sp)
         }
     }
 }

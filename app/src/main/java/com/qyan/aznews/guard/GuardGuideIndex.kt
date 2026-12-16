@@ -80,7 +80,7 @@ object GuardGuideIndex {
         ),
         CovenantGuideEntry(
             covenant = "伊比利亚",
-            how = "持续法术DOT+弹射，道中几乎不漏；蓝毒兜底，旅骨+海沫双精二每回合16层不屈。",
+            how = "4本成型6伊3精准2聚合，蓝毒主C道中兜底；旅骨对海沫/温蒂叠层，进阶上本碰缪缪与异格棘刺。",
             guideIds = listOf("iberia", "susan-slo"),
         ),
     )
